@@ -76,6 +76,14 @@ public final class WebSocketSignalingClient implements SignalingClient {
         return thread;
     });
 
+    /**
+     * "Ma noi lai" ngau nhien 256 bit, sinh 1 lan cho doi tuong nay (moi lan vao phong la 1 doi tuong moi) va
+     * gui kem MOI JOIN, ke ca JOIN lai sau khi tu ket noi lai. Rot mang vai giay, server chua kip phat hien
+     * ket noi cu da chet: nho ma nay server nhan ra dung minh va thay ket noi cu, thay vi tu choi
+     * DUPLICATE_PEER va day minh ve sanh. Xem {@code SignalMessage#getRejoinKey}.
+     */
+    private final String rejoinKey = newRejoinKey();
+
     private volatile WebSocket webSocket;
     private volatile String serverUri;
     private volatile String roomId;
@@ -204,9 +212,21 @@ public final class WebSocketSignalingClient implements SignalingClient {
         LOG.info(() -> "Signaling connected: " + wsUri + ", peerId=" + peerId);
         this.nextReconnectDelay = INITIAL_RECONNECT_DELAY; // reset backoff sau khi ket noi lai thanh cong
         notifyState(ConnectionState.CONNECTED);
+        sendMessage(buildJoin());
+    }
+
+    /** Ban tin JOIN gui moi lan ket noi (lan dau va moi lan ket noi lai) - package-private cho test. */
+    SignalMessage buildJoin() {
         SignalMessage join = SignalMessage.join(roomId, peerId, userName);
         join.setAuthToken(authToken);
-        sendMessage(join);
+        join.setRejoinKey(rejoinKey);
+        return join;
+    }
+
+    private static String newRejoinKey() {
+        byte[] bytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /** Goi tu Listener khi WebSocket dong/loi BAT THUONG (khong phai do chinh minh goi disconnect()). */

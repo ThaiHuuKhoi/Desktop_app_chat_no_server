@@ -342,7 +342,8 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
         // co the tu dat trung ten tai khoan - nguoi khac can phan biet duoc).
         PeerSession self = new PeerSession(session, signal.getRoomId(), signal.getFromPeerId(), signal.getUserName(),
                 authenticatedUser.isPresent(),
-                authenticatedUser.map(com.datn.chatp2p.signaling.auth.AuthUser::publicKey).orElse(null));
+                authenticatedUser.map(com.datn.chatp2p.signaling.auth.AuthUser::publicKey).orElse(null),
+                signal.getRejoinKey());
         RoomRegistry.JoinResult joined = roomRegistry.tryJoin(self);
         if (!joined.accepted()) {
             if (JoinRejectReason.WRONG_PASSWORD.equals(joined.rejectReason())) {
@@ -366,6 +367,21 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
         List<PeerSession> existingPeers = joined.existingPeers();
 
         send(session, peerListMessage(self.getRoomId(), existingPeers, accountInfo));
+
+        PeerSession replaced = joined.replacedSession();
+        if (replaced != null) {
+            // Nguoi cu ket noi lai (rot mang vai giay, server chua kip phat hien ket noi cu da chet): dong ket
+            // noi cu va tuoc quyen relay cua no. Khong bao PEER_JOINED/PEER_LEFT - voi ca phong nguoi nay chua
+            // he roi di; RoomRegistry da bo ket noi cu khoi chi muc nen luc no dong han cung khong bao PEER_LEFT.
+            WebSocketSession oldSession = replaced.getWebSocketSession();
+            oldSession.getAttributes().remove(ROOM_ID_ATTR);
+            oldSession.getAttributes().remove(PEER_ID_ATTR);
+            oldSession.getAttributes().remove(AUTH_TOKEN_ATTR);
+            closeQuietly(oldSession, CloseStatus.NORMAL.withReason("replaced by reconnect"));
+            log.info("Peer {} ({}) ket noi lai phong {} - thay session cu {} bang {}", self.getPeerId(),
+                    self.getUserName(), self.getRoomId(), oldSession.getId(), session.getId());
+            return;
+        }
 
         // Client moi: kem tai khoan/khach + khoa da dang ky. Client cu: ban tin y nhu truoc (khong truong moi).
         for (PeerSession peer : roomRegistry.peersInRoom(self.getRoomId())) {
@@ -453,6 +469,8 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
         signal.setAuthenticated(null);
         signal.setIdentityKey(null);
         signal.setProtocolVersion(null);
+        // Ma noi lai chi de server nhan ra chinh nguoi do khi JOIN lai - khong bao gio chuyen cho ai khac.
+        signal.setRejoinKey(null);
         signal.setPeers(new java.util.ArrayList<>());
         send(target.get().getWebSocketSession(), signal);
     }

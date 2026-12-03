@@ -88,7 +88,20 @@ public class RoomRegistry {
         Map<String, PeerSession> room =
                 roomsByRoomId.computeIfAbsent(newPeer.getRoomId(), roomId -> new ConcurrentHashMap<>());
         synchronized (room) {
-            String reject = room.containsKey(newPeer.getPeerId()) ? JoinRejectReason.DUPLICATE_PEER
+            PeerSession existing = room.get(newPeer.getPeerId());
+            if (existing != null && existing.isSameClientAs(newPeer)) {
+                // Chinh nguoi nay vua ket noi lai (rot mang vai giay) truoc khi server kip phat hien ket noi cu
+                // da chet: thay cho cu bang ket noi moi, so nguoi trong phong khong doi. Ket noi cu bo khoi chi
+                // muc theo session, nen luc no dong han se khong bao PEER_LEFT nham.
+                room.put(newPeer.getPeerId(), newPeer);
+                peersBySessionId.remove(existing.getWebSocketSession().getId(), existing);
+                peersBySessionId.put(newPeer.getWebSocketSession().getId(), newPeer);
+                List<PeerSession> others = room.values().stream()
+                        .filter(peer -> peer != newPeer)
+                        .toList();
+                return JoinResult.replaced(others, existing);
+            }
+            String reject = existing != null ? JoinRejectReason.DUPLICATE_PEER
                     : room.size() >= MAX_PEERS_PER_ROOM ? JoinRejectReason.ROOM_FULL
                     : null;
             if (reject != null) {
@@ -104,14 +117,22 @@ public class RoomRegistry {
         }
     }
 
-    /** Ket qua {@link #tryJoin}: hoac vao duoc (kem danh sach peer co san), hoac bi tu choi kem ly do. */
-    public record JoinResult(List<PeerSession> existingPeers, String rejectReason) {
+    /**
+     * Ket qua {@link #tryJoin}: hoac vao duoc (kem danh sach peer co san), hoac bi tu choi kem ly do.
+     * {@code replacedSession} khac null khi day la nguoi cu ket noi lai va da thay cho session cu do -
+     * lop goi phai dong session cu va KHONG bao PEER_JOINED (voi ca phong, nguoi nay chua he roi di).
+     */
+    public record JoinResult(List<PeerSession> existingPeers, String rejectReason, PeerSession replacedSession) {
         static JoinResult accepted(List<PeerSession> existingPeers) {
-            return new JoinResult(existingPeers, null);
+            return new JoinResult(existingPeers, null, null);
+        }
+
+        static JoinResult replaced(List<PeerSession> existingPeers, PeerSession replacedSession) {
+            return new JoinResult(existingPeers, null, replacedSession);
         }
 
         static JoinResult rejected(String reason) {
-            return new JoinResult(List.of(), reason);
+            return new JoinResult(List.of(), reason, null);
         }
 
         public boolean accepted() {

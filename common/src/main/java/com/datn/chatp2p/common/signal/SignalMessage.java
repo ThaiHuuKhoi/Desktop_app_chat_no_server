@@ -37,6 +37,14 @@ public class SignalMessage {
      * mac dinh, gap truong la la loi parse ca ban tin.
      */
     private Integer protocolVersion;
+    /**
+     * Client gui trong JOIN: "ma noi lai" ngau nhien, sinh 1 lan cho moi lan vao phong va giu nguyen qua cac
+     * lan tu ket noi lai. Server chi luu ban bam. Khi JOIN trung peerId ma mang dung ma nay (vd vua rot Wi-Fi
+     * vai giay, server chua kip phat hien ket noi cu da chet) thi server thay session cu bang session moi thay
+     * vi tu choi DUPLICATE_PEER. Nguoi khac biet peerId nhung khong biet ma van bi tu choi. Server khong bao
+     * gio gui truong nay di.
+     */
+    private String rejoinKey;
 
     /** Tu phien ban nay client hieu {@code authenticated} / {@code identityKey} trong PEER_LIST / PEER_JOINED. */
     public static final int ACCOUNT_INFO_PROTOCOL_VERSION = 2;
@@ -61,6 +69,14 @@ public class SignalMessage {
 
     public void setProtocolVersion(Integer protocolVersion) {
         this.protocolVersion = protocolVersion;
+    }
+
+    public String getRejoinKey() {
+        return rejoinKey;
+    }
+
+    public void setRejoinKey(String rejoinKey) {
+        this.rejoinKey = rejoinKey;
     }
 
     public SignalType getType() {
