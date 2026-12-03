@@ -437,6 +437,22 @@
     -fx-border-width: 0 0 1 0;
 }
 
+/* Dai bao mat ket noi toi server, ngay duoi header khung chat */
+.connection-banner {
+    -fx-padding: 8 22 8 22;
+    -fx-background-color: -color-warning-subtle;
+    -fx-border-color: -color-warning-fg;
+    -fx-border-width: 0 0 1 0;
+    -fx-text-fill: -color-warning-fg;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8;
+}
+
+.connection-banner .ikonli-font-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-icon-size: 14px;
+}
+
 .chat-title {
     -fx-font-size: 16px;
     -fx-font-weight: bold;

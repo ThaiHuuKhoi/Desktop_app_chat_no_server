@@ -151,6 +151,10 @@ public class RoomController implements ChatSessionListener {
     @FXML
     private Label typingLabel;
 
+    /** Dai "Mat ket noi toi may chu, dang thu ket noi lai..." duoi header - xem {@link #onServerConnectionChanged}. */
+    @FXML
+    private Label connectionBanner;
+
     private final ObservableList<PeerItem> peers = FXCollections.observableArrayList();
     private final TypingTracker typingTracker = new TypingTracker(System::currentTimeMillis);
     private TypingNotifier typingNotifier;
@@ -550,6 +554,20 @@ public class RoomController implements ChatSessionListener {
             LOG.info("Server tu choi cho vao phong " + config.roomName() + ": " + reason + " - quay ve sanh");
             leaveSession();
             Navigator.showHomeAfterJoinRejected(stage, config, reason);
+        });
+    }
+
+    @Override
+    public void onServerConnectionChanged(boolean connected) {
+        Platform.runLater(() -> {
+            boolean wasShowing = connectionBanner.isVisible();
+            connectionBanner.setVisible(!connected);
+            connectionBanner.setManaged(!connected);
+            if (!connected && !wasShowing) {
+                LOG.info("Mat ket noi toi may chu - hien dai 'dang ket noi lai'");
+            } else if (connected && wasShowing) {
+                notice(NoticeKind.INFO, "Đã kết nối lại tới máy chủ");
+            }
         });
     }
 

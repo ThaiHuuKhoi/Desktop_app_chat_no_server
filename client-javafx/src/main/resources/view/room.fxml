@@ -63,6 +63,7 @@
     <center>
         <BorderPane styleClass="chat-panel">
             <top>
+              <VBox>
                 <HBox styleClass="chat-header" spacing="10" alignment="CENTER_LEFT">
                     <Button fx:id="sidebarToggleButton" onAction="#onToggleSidebar"
                             styleClass="button-icon, flat, panel-toggle" visible="false" managed="false">
@@ -79,6 +80,13 @@
                         <tooltip><Tooltip text="Hiện / ẩn người trong phòng"/></tooltip>
                     </Button>
                 </HBox>
+                <!-- Chi hien khi mat ket noi toi signaling server va dang tu ket noi lai -->
+                <Label fx:id="connectionBanner" styleClass="connection-banner" maxWidth="Infinity" wrapText="true"
+                       visible="false" managed="false"
+                       text="Mất kết nối tới máy chủ, đang thử kết nối lại… Người đang trò chuyện trực tiếp với bạn vẫn nhận được tin nhắn.">
+                    <graphic><FontIcon iconLiteral="fth-wifi-off"/></graphic>
+                </Label>
+              </VBox>
             </top>
             <center>
                 <!-- Thanh tab bi an: danh sach hoi thoai ben trai chon tab -->

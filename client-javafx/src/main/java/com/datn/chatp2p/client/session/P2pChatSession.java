@@ -201,6 +201,7 @@ public final class P2pChatSession implements ChatSession {
         roomSession.onPeerLeft(this::notifyPeerLeft);
         roomSession.onConnectionFailed(this::notifyConnectionFailed);
         roomSession.onJoinRejected(this::notifyJoinRejected);
+        signalingClient.onConnectionStateChanged(this::notifyServerConnection);
         roomSession.onEnvelope(EnvelopeType.ROOM_PROOF, this::handleRoomProof);
         roomSession.onEnvelope(EnvelopeType.MESSAGE, admittedOnly(this::handleMessage));
         roomSession.onEnvelope(EnvelopeType.MESSAGE_ACK, admittedOnly(this::handleMessageAck));
@@ -1084,6 +1085,24 @@ public final class P2pChatSession implements ChatSession {
         historyAcceptedFrom.remove(peerId);
         accountKeyMismatchWarned.remove(peerId);
         return admittedPeers.remove(peerId);
+    }
+
+    /**
+     * Bao giao dien trang thai ket noi toi signaling server. DISCONNECTED chi xay ra khi chinh minh roi phong
+     * nen khong bao. Truoc day khong ai nghe trang thai nay: mat ket noi va dang thu lai ma man hinh van nhu cu.
+     */
+    private void notifyServerConnection(WebSocketSignalingClient.ConnectionState state) {
+        if (state == WebSocketSignalingClient.ConnectionState.DISCONNECTED) {
+            return;
+        }
+        boolean connected = state == WebSocketSignalingClient.ConnectionState.CONNECTED;
+        if (!connected) {
+            LOG.warning(() -> "Mat ket noi toi signaling server - dang tu ket noi lai (cac duong P2P da co van chay)");
+        }
+        ChatSessionListener currentListener = listener;
+        if (currentListener != null && !left) {
+            currentListener.onServerConnectionChanged(connected);
+        }
     }
 
     private void notifyJoinRejected(String reason) {

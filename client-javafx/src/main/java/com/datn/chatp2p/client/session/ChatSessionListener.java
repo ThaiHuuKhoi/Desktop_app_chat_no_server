@@ -82,6 +82,14 @@ public interface ChatSessionListener {
     default void onJoinRejected(String reason) {
     }
 
+    /**
+     * Ket noi toi signaling server vua mat ({@code false}, dang tu ket noi lai) hoac vua co lai ({@code true}).
+     * Trong luc mat, cac duong P2P da co van chay - chi nguoi moi vao la chua thay minh. Giao dien nen hien
+     * trang thai de nguoi dung biet. Co the duoc goi {@code true} ngay lan ket noi dau tien.
+     */
+    default void onServerConnectionChanged(boolean connected) {
+    }
+
     /** Khong ket noi duoc voi 1 peer; {@code reason} da viet cho nguoi dung doc. */
     void onPeerConnectionFailed(String peerId, String reason);
 }
