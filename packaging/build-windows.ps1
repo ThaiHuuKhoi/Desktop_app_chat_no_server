@@ -30,7 +30,7 @@ $mainJar = (Get-ChildItem "$libs\client-javafx-*.jar" | Select-Object -First 1).
 
 Write-Host "3/4 jpackage ($Type)..."
 $dist = Join-Path $root "dist"
-if (Test-Path "$dist\ChatP2P") { Remove-Item -Recurse -Force "$dist\ChatP2P" }
+if ($Type -eq "app-image" -and (Test-Path "$dist\ChatP2P")) { Remove-Item -Recurse -Force "$dist\ChatP2P" }
 New-Item -ItemType Directory -Force $dist | Out-Null
 $jpackageArgs = @(
     "--type", $Type,
@@ -44,7 +44,15 @@ $jpackageArgs = @(
     "--java-options", "-Dfile.encoding=UTF-8",
     "--dest", $dist
 )
-if ($Type -ne "app-image") { $jpackageArgs += @("--win-menu", "--win-shortcut", "--win-dir-chooser") }
+# Icon cho ChatP2P.exe va shortcut (ve bang packaging\icon\MakeIcon.java)
+$icon = Join-Path $root "packaging\icon\chatp2p.ico"
+if (Test-Path $icon) { $jpackageArgs += @("--icon", $icon) }
+if ($Type -ne "app-image") {
+    # Cai vao tai khoan nguoi dung (khong can quyen quan tri), co nhom "Chat P2P" o Start Menu va shortcut Desktop.
+    # upgrade-uuid co dinh: ban sau cai de len ban truoc thay vi thanh 2 muc trong "Apps".
+    $jpackageArgs += @("--win-menu", "--win-menu-group", "Chat P2P", "--win-shortcut", "--win-dir-chooser",
+                       "--win-per-user-install", "--win-upgrade-uuid", "6f1c2b0e-4d7a-4c55-9b0e-2a7d3c9e8f41")
+}
 & jpackage @jpackageArgs
 if ($LASTEXITCODE -ne 0) { throw "jpackage that bai" }
 

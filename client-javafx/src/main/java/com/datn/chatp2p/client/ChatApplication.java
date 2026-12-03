@@ -1,5 +1,6 @@
 package com.datn.chatp2p.client;
 
+import com.datn.chatp2p.client.util.AppIcon;
 import com.datn.chatp2p.client.util.ConsoleLogging;
 import com.datn.chatp2p.client.util.DesktopNotifier;
 import com.datn.chatp2p.client.util.LinkOpener;
@@ -35,6 +36,7 @@ public class ChatApplication extends Application {
         }
         LOG.info(() -> "Khoi dong " + APP_TITLE + " (Java " + System.getProperty("java.version")
                 + ", theme=" + ThemeManager.current() + ", debug=" + Boolean.getBoolean("chat.debug") + ")");
+        AppIcon.apply(primaryStage); // icon thanh tieu de / taskbar, cung hinh voi shortcut
         WindowsIceFirewallPermission.requestIfNeeded();
         LinkOpener.init(getHostServices());
         ThemeManager.applyCurrentTheme();

@@ -54,6 +54,8 @@ public final class WindowsIceFirewallPermission {
                 "Ung dung can mo cong UDP " + PORT_RANGE
                         + " de hai may co the ket noi truc tiep. "
                         + "Windows se hien hop thoai quyen quan tri sau khi ban dong y.");
+        // Hien truoc cua so chinh nen khong co owner de ke thua icon - gan rieng.
+        AppIcon.apply((javafx.stage.Stage) alert.getDialogPane().getScene().getWindow());
         return alert.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
 
