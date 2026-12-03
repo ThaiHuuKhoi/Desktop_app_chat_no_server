@@ -52,6 +52,31 @@ public final class WebSocketSignalingClient implements SignalingClient {
      * khong don server khi server khoi dong lai (moi client chi 1 lan thu / 10 s).
      */
     private static final Duration MAX_RECONNECT_DELAY = Duration.ofSeconds(10);
+    /**
+     * Client tu hoi tham server: gui WebSocket Ping moi khoang nay. Server cung Ping client moi 15 s
+     * ({@code SignalingWebSocketHandler.HEARTBEAT_INTERVAL_MILLIS}), nen binh thuong client nghe thay server it
+     * nhat 2 lan / 15 s.
+     */
+    static final Duration PING_INTERVAL = Duration.ofSeconds(15);
+    /**
+     * Khong nghe thay gi tu server (Pong, Ping, ban tin) trong khoang nay thi coi ket noi da chet - vd may ngu
+     * roi thuc day, router treo: TCP chet lang le, {@code onClose}/{@code onError} khong bao gio duoc goi. Bang
+     * nguong cua server (35 s), hon 2 lan hoi tham de 1 goi roi tren duong khong lam ngat oan.
+     */
+    static final Duration SILENCE_TIMEOUT = Duration.ofSeconds(35);
+
+    private final Duration pingInterval;
+    private final Duration silenceTimeout;
+
+    public WebSocketSignalingClient() {
+        this(PING_INTERVAL, SILENCE_TIMEOUT);
+    }
+
+    /** Cho test rut ngan thoi gian hoi tham. */
+    WebSocketSignalingClient(Duration pingInterval, Duration silenceTimeout) {
+        this.pingInterval = pingInterval;
+        this.silenceTimeout = silenceTimeout;
+    }
 
     /** Trang thai ket noi toi signaling server - dung cho {@link #onConnectionStateChanged}. */
     public enum ConnectionState {
@@ -85,6 +110,10 @@ public final class WebSocketSignalingClient implements SignalingClient {
     private final String rejoinKey = newRejoinKey();
 
     private volatile WebSocket webSocket;
+    /** Listener cua {@link #webSocket} hien tai - giu thoi diem lan cuoi nghe thay server. */
+    private volatile SignalingWebSocketListener currentListener;
+    private volatile boolean heartbeatStarted;
+    private volatile long lastPingSentMillis;
     private volatile String serverUri;
     private volatile String roomId;
     private volatile String peerId;
@@ -107,6 +136,72 @@ public final class WebSocketSignalingClient implements SignalingClient {
         // KHI DA KET NOI DUOC IT NHAT 1 LAN, mat ket noi sau do moi tu dong
         // reconnect (xem handleUnexpectedDisconnect).
         establishConnection();
+        startHeartbeat();
+    }
+
+    /**
+     * Lich hoi tham server, chay suot vong doi client (ke ca luc dang ket noi lai), dung khi {@link #disconnect()}.
+     * Chay tren {@link #reconnectExecutor} nen khong chay xen voi 1 lan thu ket noi lai.
+     */
+    private void startHeartbeat() {
+        if (heartbeatStarted) {
+            return;
+        }
+        heartbeatStarted = true;
+        long tickMillis = Math.max(50, Math.min(pingInterval.toMillis(), silenceTimeout.toMillis()) / 3);
+        try {
+            reconnectExecutor.scheduleWithFixedDelay(this::checkHeartbeatSafely,
+                    tickMillis, tickMillis, TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // disconnect() da chay
+        }
+    }
+
+    private void checkHeartbeatSafely() {
+        try {
+            checkHeartbeat(System.currentTimeMillis());
+        } catch (RuntimeException e) {
+            // 1 task cua scheduleWithFixedDelay nem loi se bi huy vinh vien - khong de dieu do xay ra.
+            LOG.fine(() -> "Kiem tra heartbeat signaling loi: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Im lang qua {@link #silenceTimeout} thi coi ket noi da chet: bo listener cu (de su kien tre cua socket cu
+     * khong kich hoat them 1 lan ket noi lai), cat socket cu, va vao vong ket noi lai nhu khi mat ket noi binh
+     * thuong. Con song thi gui Ping moi {@link #pingInterval}.
+     *
+     * <p>Dung dong ho thuc ({@code currentTimeMillis}) vi no van chay trong luc may ngu: vua thuc day, lan kiem
+     * tra dau tien thay da im lang may phut va ket noi lai ngay.
+     */
+    private void checkHeartbeat(long nowMillis) {
+        if (intentionallyDisconnected) {
+            return;
+        }
+        SignalingWebSocketListener listener = currentListener;
+        if (listener == null || listener.isAbandoned()) {
+            return; // dang ket noi lai
+        }
+        long silentMillis = nowMillis - listener.lastSeenMillis;
+        if (silentMillis > silenceTimeout.toMillis()) {
+            LOG.warning(() -> "Signaling: khong nghe thay server trong " + silentMillis
+                    + " ms (may vua ngu day, hoac mang chet lang le) - dong ket noi cu va ket noi lai");
+            if (listener.abandon()) {
+                WebSocket dead = listener.socket;
+                if (dead != null) {
+                    dead.abort();
+                }
+                handleUnexpectedDisconnect();
+            }
+            return;
+        }
+        if (nowMillis - lastPingSentMillis >= pingInterval.toMillis()) {
+            WebSocket socket = listener.socket;
+            if (socket != null) {
+                lastPingSentMillis = nowMillis;
+                socket.sendPing(java.nio.ByteBuffer.allocate(0));
+            }
+        }
     }
 
     public void setAuthToken(String authToken) {
@@ -194,10 +289,11 @@ public final class WebSocketSignalingClient implements SignalingClient {
     private void establishConnection() {
         URI wsUri = URI.create(serverUri + "/ws");
         LOG.info(() -> "Signaling connecting: " + wsUri + ", peerId=" + peerId);
+        SignalingWebSocketListener listener = new SignalingWebSocketListener();
         CompletableFuture<WebSocket> connecting = HttpClient.newHttpClient()
                 .newWebSocketBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
-                .buildAsync(wsUri, new SignalingWebSocketListener());
+                .buildAsync(wsUri, listener);
 
         WebSocket socket;
         try {
@@ -208,7 +304,10 @@ public final class WebSocketSignalingClient implements SignalingClient {
             throw new IllegalStateException("Khong the ket noi toi signaling server: " + wsUri, e);
         }
 
+        listener.socket = socket;
+        listener.markSeen();
         this.webSocket = socket;
+        this.currentListener = listener;
         LOG.info(() -> "Signaling connected: " + wsUri + ", peerId=" + peerId);
         this.nextReconnectDelay = INITIAL_RECONNECT_DELAY; // reset backoff sau khi ket noi lai thanh cong
         notifyState(ConnectionState.CONNECTED);
@@ -306,8 +405,49 @@ public final class WebSocketSignalingClient implements SignalingClient {
      */
     private final class SignalingWebSocketListener implements WebSocket.Listener {
 
+        /** Lan cuoi nghe thay server tren socket nay (ban tin, Ping hay Pong) - xem {@link #checkHeartbeat}. */
+        volatile long lastSeenMillis = System.currentTimeMillis();
+        volatile WebSocket socket;
+        /** Da xu ly "socket nay chet" (1 lan duy nhat): onClose, onError hay heartbeat, cai nao toi truoc. */
+        private final java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
+
+        void markSeen() {
+            lastSeenMillis = System.currentTimeMillis();
+        }
+
+        boolean isAbandoned() {
+            return abandoned.get();
+        }
+
+        boolean abandon() {
+            return abandoned.compareAndSet(false, true);
+        }
+
+        @Override
+        public void onOpen(WebSocket webSocket) {
+            socket = webSocket;
+            markSeen();
+            webSocket.request(1);
+        }
+
+        @Override
+        public CompletionStage<?> onPing(WebSocket webSocket, java.nio.ByteBuffer message) {
+            // Server Ping moi 15 s; JDK tu tra Pong. PHAI request(1) nhu cai dat mac dinh, neu khong se ngung nhan.
+            markSeen();
+            webSocket.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onPong(WebSocket webSocket, java.nio.ByteBuffer message) {
+            markSeen(); // tra loi Ping do chinh client gui
+            webSocket.request(1);
+            return null;
+        }
+
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+            markSeen();
             incomingTextBuffer.append(data);
             webSocket.request(1);
 
@@ -334,13 +474,18 @@ public final class WebSocketSignalingClient implements SignalingClient {
             // Server/mang dong ket noi (khong phai minh chu dong goi disconnect(),
             // truong hop do da duoc danh dau intentionallyDisconnected=true truoc
             // khi goi sendClose - xem handleUnexpectedDisconnect kiem tra co flag nay).
-            handleUnexpectedDisconnect();
+            // abandon(): heartbeat co the da xu ly socket nay roi - khong ket noi lai them lan nua.
+            if (abandon()) {
+                handleUnexpectedDisconnect();
+            }
             return null;
         }
 
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
-            handleUnexpectedDisconnect();
+            if (abandon()) {
+                handleUnexpectedDisconnect();
+            }
         }
     }
 }
