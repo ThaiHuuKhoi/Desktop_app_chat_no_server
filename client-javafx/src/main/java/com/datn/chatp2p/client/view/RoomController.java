@@ -167,6 +167,8 @@ public class RoomController implements ChatSessionListener {
     private final java.util.Set<String> keyChangeWarned = new java.util.HashSet<>();
     /** Peer ma nguoi dung da bam "Khong khop" khi so van tay (hien do trong danh sach, het khi so lai khop). */
     private final java.util.Set<String> mismatchedPeers = new java.util.HashSet<>();
+    /** Dong "vao / roi phong": gop nguoi vao cung luc, bo qua roi-vao-lai do ket noi lai. Xem PresenceNotices. */
+    private final PresenceNotices presenceNotices = new PresenceNotices();
     /** Trang thai "dang gui / da nhan" cua cac tin minh gui. */
     private final DeliveryStatuses deliveryStatuses = new DeliveryStatuses();
     private final ReactionStore reactions = new ReactionStore();
@@ -315,8 +317,9 @@ public class RoomController implements ChatSessionListener {
         // Dong cua so khi dang trong phong cung phai roi phong dang hoang (dong ket noi P2P/signaling)
         stage.setOnCloseRequest(event -> leaveSession());
 
-        notice(NoticeKind.INFO, "Bạn đã vào phòng " + config.roomName()
-                + ".");
+        // Mot dong duy nhat ve ma hoa (nhu WhatsApp), khong lap lai cho tung nguoi vao phong.
+        notice(NoticeKind.SECURE, "Bạn đã vào phòng " + config.roomName()
+                + ". Tin nhắn được mã hoá đầu-cuối: chỉ người trong phòng đọc được, máy chủ thì không.");
         refreshRoomState();
         session.start(this);
         Platform.runLater(messageArea::requestFocus);
@@ -331,10 +334,9 @@ public class RoomController implements ChatSessionListener {
             SessionPeer effectivePeer = joinedPeer == null ? peer : joinedPeer;
             displayNames.put(effectivePeer.peerId(), effectivePeer.displayName());
             peers.add(new PeerItem(effectivePeer));
-            notice(NoticeKind.JOINED, effectivePeer.displayName() + " đã vào phòng");
+            // Gop / bo qua theo PresenceNotices (vao lai sau khi ket noi lai thi khong bao)
+            presenceNotices.joined(effectivePeer.peerId(), effectivePeer.displayName(), System.currentTimeMillis());
             warnIfGuestNameClash(effectivePeer);
-            notice(NoticeKind.SECURE, "Đã thiết lập kênh mã hoá đầu-cuối với " + effectivePeer.displayName()
-                    + ".");
             refreshRoomState();
         });
     }
@@ -481,7 +483,7 @@ public class RoomController implements ChatSessionListener {
             mismatchedPeers.remove(peerId);
             typingTracker.removePeer(peerId);
             refreshTypingLabel();
-            notice(NoticeKind.LEFT, displayNames.getOrDefault(peerId, "Một người") + " đã rời phòng");
+            presenceNotices.left(peerId, displayNames.getOrDefault(peerId, "Một người"), System.currentTimeMillis());
             refreshRoomState();
         });
     }
@@ -566,7 +568,8 @@ public class RoomController implements ChatSessionListener {
             if (!connected && !wasShowing) {
                 LOG.info("Mat ket noi toi may chu - hien dai 'dang ket noi lai'");
             } else if (connected && wasShowing) {
-                notice(NoticeKind.INFO, "Đã kết nối lại tới máy chủ");
+                // Nhu Telegram / WhatsApp: dai tu an la du, khong ghi them dong vao khung chat.
+                LOG.info("Da ket noi lai toi may chu - an dai trang thai");
             }
         });
     }
@@ -1102,6 +1105,9 @@ public class RoomController implements ChatSessionListener {
     // ---------- Dang go / thong bao ----------
 
     private void onTypingTick() {
+        for (PresenceNotices.Notice presence : presenceNotices.due(System.currentTimeMillis())) {
+            notice(presence.joined() ? NoticeKind.JOINED : NoticeKind.LEFT, presence.text());
+        }
         if (typingNotifier != null) {
             typingNotifier.tick();
         }

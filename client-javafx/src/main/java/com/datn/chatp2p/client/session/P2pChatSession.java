@@ -131,10 +131,8 @@ public final class P2pChatSession implements ChatSession {
                 }
                 LOG.warning(() -> "Het luot gui lai: id=" + shortId(messageId) + " toi " + who(peerId)
                         + " khong nhan duoc ACK sau " + MESSAGE_MAX_RETRIES + " lan");
+                // Trang thai "Chua toi noi" hien ngay duoi tin; khong them dong thong bao rieng vao khung chat.
                 notifyDeliveryFailed(messageId, peerId);
-                notifyConnectionFailed(peerId, new IOException(
-                        "tin nhắn chưa tới nơi (không nhận được xác nhận sau "
-                                + MESSAGE_MAX_RETRIES + " lần gửi lại)"));
             });
     private final RoomSession roomSession;
     /** "ten" hoac "ten~the" (the suy ra tu mat khau bang PBKDF2) - khoa luu lich su tren may. */
@@ -411,10 +409,9 @@ public final class P2pChatSession implements ChatSession {
                 LOG.info(() -> "Thu gui lai " + count + " tin chua co ACK toi " + who(peerId));
             }
             if (newlyFailed > 0) {
+                // Chi ghi log: duoi moi tin da hien "Chua toi noi" va muc "Gui lai" (nhu WhatsApp / Signal).
                 LOG.warning("Chua toi noi sau " + DELIVERY_FAILED_AFTER_MILLIS / 1000 + " s: " + newlyFailed
                         + " tin toi " + who(peerId) + " - van tiep tuc thu gui lai");
-                notifyConnectionFailed(peerId, new IOException("tin nhắn chưa tới nơi sau "
-                        + DELIVERY_FAILED_AFTER_MILLIS / 1000 + " giây; app vẫn tiếp tục thử gửi lại"));
             }
         }
     }
