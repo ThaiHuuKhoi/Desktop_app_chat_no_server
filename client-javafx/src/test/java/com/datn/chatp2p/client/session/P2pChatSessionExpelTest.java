@@ -2,6 +2,7 @@ package com.datn.chatp2p.client.session;
 
 import com.datn.chatp2p.common.model.ChatMessage;
 import com.datn.chatp2p.common.protocol.EnvelopeType;
+import com.datn.chatp2p.common.protocol.IdentityPayload;
 import com.datn.chatp2p.common.protocol.RoomProofPayload;
 import com.datn.chatp2p.p2p.PeerConnection;
 import com.datn.chatp2p.p2p.RoomSession;
@@ -137,6 +138,33 @@ class P2pChatSessionExpelTest {
         assertFalse(aliceSession.isConnectedTo(intruderId));
         assertTrue(alice.failures.stream().anyMatch(f -> f.contains("không gửi bằng chứng mật khẩu phòng")),
                 "Phai bao ly do: " + alice.failures);
+    }
+
+    @Test
+    void peerWithInvalidIdentitySignatureIsDisconnectedAndBlocked() throws Exception {
+        // Phong cong khai: ke la duoc nhan vao ngay, roi gui PEER_IDENTITY voi khoa that nhung chu ky gia
+        // (nhu ke dung giua da trao khoa ECDH nen khong ky lai duoc dung phien).
+        Recorder alice = new Recorder();
+        P2pChatSession aliceSession = join("Alice", "it-badsig-" + System.nanoTime(), "", alice);
+
+        java.security.KeyPairGenerator generator = java.security.KeyPairGenerator.getInstance("EC");
+        generator.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        String publicKey = Base64.getEncoder().encodeToString(generator.generateKeyPair().getPublic().getEncoded());
+        byte[] fakeSignature = new byte[72];
+        new java.security.SecureRandom().nextBytes(fakeSignature);
+        IdentityPayload forged = new IdentityPayload(publicKey, Base64.getEncoder().encodeToString(fakeSignature));
+
+        String intruderId = "badsig-" + UUID.randomUUID();
+        RoomSession intruder = intruder(intruderId, aliceSession.storageKey());
+        intruder.onPeerJoined(connection -> repeat(() -> connection.send(EnvelopeType.PEER_IDENTITY, forged)));
+        intruder.join(serverUri);
+
+        assertTrue(await(() -> aliceSession.isExpelled(intruderId), 30),
+                "Chu ky danh tinh sai phai bi ngat; loi: " + alice.failures);
+        assertFalse(aliceSession.isConnectedTo(intruderId), "Duong P2P toi ke gia mao phai bi dong");
+        // expel() danh dau "da ngat" truoc roi moi bao giao dien - cho thong bao toi thay vi doc ngay.
+        assertTrue(await(() -> alice.failures.stream().anyMatch(f -> f.contains("chữ ký danh tính không hợp lệ")
+                && f.contains("đã ngắt kết nối")), 5), "Phai bao ly do ngat bang tieng Viet: " + alice.failures);
     }
 
     @Test

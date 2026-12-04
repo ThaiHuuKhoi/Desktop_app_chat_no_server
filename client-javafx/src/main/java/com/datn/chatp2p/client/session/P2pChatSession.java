@@ -85,6 +85,8 @@ public final class P2pChatSession implements ChatSession {
      * that bai). Truoc day bao sau ~3 s (6 x 0,5 s). Da bao roi van tiep tuc thu gui lai.
      */
     static final long DELIVERY_FAILED_AFTER_MILLIS = 60_000;
+    /** Ly do hien cho nguoi dung khi chu ky danh tinh sai; {@link #expel} noi them " - đã ngắt kết nối". */
+    private static final String INVALID_IDENTITY_REASON = "chữ ký danh tính không hợp lệ, có thể có người xen giữa";
 
     private final RoomConfig config;
     private final WebSocketSignalingClient signalingClient;
@@ -534,8 +536,8 @@ public final class P2pChatSession implements ChatSession {
     /**
      * Ngat HAN 1 peer: dong duong P2P, giai phong cong UDP, chan OFFER moi tu ho trong phien nay (xem
      * {@link RoomSession#disconnectPeer}), xoa moi trang thai lien quan va bao giao dien. Dung cho peer khong
-     * chung minh duoc mat khau phong (bang chung sai, hoac khong gui trong thoi han). Truoc day ho chi bi bo
-     * qua ban tin, duong ket noi van mo.
+     * chung minh duoc mat khau phong (bang chung sai, hoac khong gui trong thoi han) va peer co chu ky danh tinh
+     * sai. Truoc day ho chi bi bo qua ban tin / canh bao, duong ket noi van mo.
      */
     private void expel(String peerId, String reason) {
         if (!expelledPeers.add(peerId)) {
@@ -1005,9 +1007,12 @@ public final class P2pChatSession implements ChatSession {
                     payload, config.roomName(), peerId,
                     connection.getRemoteEcdhPublicKey(), connection.getLocalEcdhPublicKey());
             if (!verification.valid()) {
+                // Chu ky gan voi 2 khoa ECDH cua phien: sai nghia la khoa ECDH da bi trao (ke dung giua) hoac
+                // gia mao. Truoc day chi canh bao, ket noi van mo va nguoi dung van nhan duoc cho ke do -
+                // nay ngat han va chan ca phien nhu nguoi khong co bang chung mat khau phong.
                 LOG.warning("Chu ky PEER_IDENTITY cua " + who(peerId)
                         + " KHONG hop le (gia mao hoac khoa ECDH bi trao - nghi ngo MITM)");
-                notifyConnectionFailed(peerId, new SecurityException("Identity peer khong hop le"));
+                expel(peerId, INVALID_IDENTITY_REASON);
                 return;
             }
             // Tai khoan da dang nhap: khoa ky PEER_IDENTITY phai dung khoa server da gan cho tai khoan do.
@@ -1050,7 +1055,9 @@ public final class P2pChatSession implements ChatSession {
                 currentListener.onPeerIdentityUpdated(updated);
             }
         } catch (IllegalArgumentException | IOException error) {
-            notifyConnectionFailed(peerId, new SecurityException("Identity peer khong hop le", error));
+            // Goi danh tinh hong / khong doc duoc: cung la khong chung minh duoc danh tinh -> xu ly nhu chu ky sai.
+            LOG.warning(() -> "PEER_IDENTITY cua " + who(peerId) + " khong doc duoc: " + error.getMessage());
+            expel(peerId, INVALID_IDENTITY_REASON);
         }
     }
 
