@@ -69,9 +69,34 @@ Nếu thấy `debug=false` thì **dừng lại, sửa cho đúng**. Đo xong m�
 - `setx JAVA_TOOL_OPTIONS ...` — dính vĩnh viễn vào máy, ảnh hưởng mọi chương trình Java khác
 - Đặt biến ở cửa sổ này rồi mở app ở cửa sổ khác — biến không truyền sang
 
-### A3. Tạo bộ 3 file thử
+### A3. Bộ 3 file thử
 
-**Mỗi máy tự tạo** bằng đúng lệnh này. Nội dung khác nhau không sao, **kích thước phải giống nhau từng byte** — đó mới là điều kiện để so sánh tốc độ.
+Có **hai cách**, chọn một. Dù chọn cách nào thì 4 điều kiện sau là bắt buộc:
+
+| # | Điều kiện | Vì sao |
+|---|---|---|
+| 1 | **Hai máy dùng cùng một bộ file** *(cùng kích thước từng byte)* | Khác cỡ thì tốc độ không so sánh được — đây là lỗi A5 của bảng số liệu cũ |
+| 2 | **Ba cỡ khác nhau rõ rệt**: < 100 KB / ~1 MB / ~10 MB | Log **không ghi tên file**, chỉ ghi dung lượng làm tròn 2 số. Hai file cùng ra `1.00 MB` là không phân biệt được trong log |
+| 3 | **Mỗi file ≤ 15 MB** *(giới hạn cứng của app là 100 MB)* | TH3 qua TURN chỉ ~0,1 MB/s: 10 MB mất ~100 s, 50 MB mất ~8 phút × 3 lần × 2 chiều |
+| 4 | **Dùng y nguyên bộ đó cho cả 9 lần đo** | Đổi file giữa các trường hợp là mất khả năng so sánh |
+
+> **Loại file không ảnh hưởng tốc độ.** App **không nén** dữ liệu ở bất kỳ đâu trong đường truyền file; nó cắt chunk cố định 4 KB theo offset. Nên mp4, jpg, pdf, bin cùng cỡ cho cùng tốc độ.
+>
+> Chỉ nên **tránh `.exe` / `.msi` / `.zip` chứa exe**: Defender quét khi ghi file xuống đĩa, mà đại lượng #8 tính đến lúc kiểm SHA-256 và đổi tên xong, nên thời gian quét bị cộng vào làm tốc độ thấp giả.
+
+#### Cách 1 — dùng file có sẵn / tải trên mạng
+
+Chọn 3 file đúng 4 điều kiện trên, để vào một thư mục, rồi **copy nguyên thư mục đó sang máy Khôi** (USB hoặc Zalo). Kiểm kích thước:
+
+```powershell
+Get-ChildItem "$env:USERPROFILE\Desktop\file-thu" | Select-Object Name, Length
+```
+
+Hai máy phải ra **cùng con số `Length`**. Báo 3 kích thước cho Huy để kiểm chéo với số mảnh trong log *(số mảnh phải bằng `ceil(Length / 4096)`)*.
+
+#### Cách 2 — tự sinh file ngẫu nhiên
+
+**Mỗi máy tự tạo** bằng đúng lệnh này. Nội dung khác nhau không sao, **kích thước giống nhau từng byte** là đủ.
 
 ```powershell
 $dir = "$env:USERPROFILE\Desktop\file-thu"
@@ -93,9 +118,7 @@ Kết quả phải đúng:
 | `test-vua.bin` | 1 048 576 byte *(1 MB)* |
 | `test-lon.bin` | 10 485 760 byte *(10 MB)* |
 
-Dùng **dữ liệu ngẫu nhiên** để file không nén được → tốc độ đo được là tốc độ thật.
-
-> Dùng **đúng 3 file này** cho mọi lần đo, mọi mạng. Đổi cỡ file giữa các lần là lỗi khiến bảng số liệu cũ bị phê "không so sánh được".
+Ba cỡ này đã thoả cả 4 điều kiện ở trên, nên nếu không có file sẵn thì dùng cách 2 là chắc nhất.
 
 ### A4. Chạy thử script thu thập — **không cần đo RTT bằng tay**
 
@@ -171,7 +194,7 @@ Huy đọc to từng bước qua kênh thoại. **Làm đủ 12 bước, đúng 
 | 1 | Huy | Tạo **phòng mới**, tên theo mẫu `do-<TH>-<lần>`, ví dụ `do-TH1-01`. Đọc tên phòng cho Khôi |
 | 2 | Khôi | Vào phòng đó |
 | 3 | Cả hai | Chờ đến khi thấy tên nhau **và** app báo đã xác thực |
-| 4 | Huy | Gửi **100 tin** đánh số `#001` → `#100`, **mỗi tin cách nhau khoảng 1 giây** |
+| 4 | **Cả hai** | **Nhắn qua lại tự nhiên 4–5 phút**, mỗi người ít nhất 50 tin, đều tay ~1 giây một tin. Gõ gì cũng được, **không cần đánh số** |
 | 5 | Huy | Gửi lần lượt 3 file: `test-nho` → `test-vua` → `test-lon`. **Khôi bấm Nhận ngay** khi hiện lời mời |
 | 6 | Khôi | Gửi lại **đúng 3 file đó** từ máy mình. Huy bấm Nhận ngay |
 | 7 | Cả hai | Nếu giao diện báo **lỗi truyền file** → **chụp màn hình** *(xem Phần D, đây là thứ duy nhất log không ghi)* |
@@ -182,8 +205,9 @@ Không có bước nào phải ghi chép. Thông tin về mạng, RTT, vai trò,
 **Vài điểm dễ sai:**
 
 - **Bước 1 — tên phòng là mã của lần đo.** Log có ghi tên phòng, nên đặt tên khác nhau giúp mình tách các lần rất nhanh. *(Nếu lỡ trùng tên, mình vẫn tách được bằng dấu thời gian — nhưng mất thêm thời gian soát.)*
-- **Bước 4 — nhịp 1 giây.** Không cần chính xác, nhưng đừng dán cả 100 tin một lúc. Nhịp gửi là một phần định nghĩa của đại lượng #5.
-- **Bước 6 — tin phải có số thứ tự.** Nhờ số thứ tự mà kiểm được thứ tự và tin trùng.
+- **Bước 4 — số tin không cần chính xác, không cần đánh số.** Tỉ lệ tin tới nơi tính từ log, ghép theo `id` nội bộ chứ không theo nội dung tin. Điều kiện duy nhất là **đủ nhiều**: với N tin thì mức mất tin nhỏ nhất phát hiện được là `1/N`, nên nhắm **≥ 50 tin mỗi chiều**; dưới 30 thì kết luận quá yếu.
+- **Bước 4 — nhịp đều, đừng dán hàng loạt.** "Cách nhau ~1 giây" là phần định nghĩa của đại lượng #5. Dán 50 tin một lúc là đo ra đại lượng khác (chịu tải dồn), không so được với các lần khác.
+- **Bước 4 — cả hai đều gửi.** Nhờ vậy có #5 và #6 cho **cả hai chiều**. Tin ngắn bình thường là được, đừng chen tin vài nghìn ký tự vào giữa.
 - **Bước 5, 6 — bấm Nhận ngay.** Đồng hồ đo tốc độ chạy từ lúc bấm Nhận, nên do dự 30 giây là làm tốc độ đo được tụt xuống. Code đã trừ phần "người nhận suy nghĩ" trước khi bấm, nhưng từ lúc bấm là tính.
 - **Bước 6 — cả hai chiều đều phải gửi.** Chiều Huy→Khôi và Khôi→Huy là hai số liệu khác nhau, thiếu một chiều là mất nửa nhóm truyền file.
 

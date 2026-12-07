@@ -70,10 +70,11 @@ Nguyên tắc chung cho mọi đại lượng:
 
 | # | Đại lượng | Định nghĩa chính xác | Đơn vị | Đọc ở log máy | Ngưỡng đạt | Mã cũ |
 |---|---|---|---|---|---|---|
-| **5** | Tỷ lệ gửi tin thành công | Gửi **100 tin đánh số `#001`–`#100`, cách nhau 1 s**. = (số `id` khác nhau có trong `Nhan tin`) / (số `id` trong `Gui tin`) | % | Tử số ở **máy nhận**, mẫu số ở **máy gửi** | **100%** | T1 |
+| **5** | Tỷ lệ gửi tin thành công | Nhắn qua lại **đều tay, mỗi tin cách khoảng 1 s**, mỗi chiều **ít nhất 50 tin**. = (số `id` khác nhau có trong `Nhan tin`) / (số `id` trong `Gui tin`), **tính riêng từng chiều** | % | Mẫu số ở **máy gửi**, tử số ở **máy nhận** | **100%** | T1 |
 | **6** | Độ trễ ACK | `Gui tin ... id=X` → `Nhan ACK id=X`, **cùng `id`, cùng log máy gửi** | ms | **Máy gửi**, cần `-Dchat.debug=true` | ≤ 2 × RTT + 200 ms | T3 |
 | **7** | Tỷ lệ tin nhắn trùng lặp | (số dòng `Bo qua ban trung id=`) / (số tin nhận được) | % | **Máy nhận**, cần `-Dchat.debug=true` | ghi nhận | T5 |
 
+- **#5 không cần số tin chính xác và không cần đánh số tin.** Cả tử số và mẫu số đều đếm từ log, ghép theo `id` nội bộ chứ không theo nội dung tin. Điều kiện duy nhất là **đủ nhiều** — với N tin thì mức mất tin nhỏ nhất phát hiện được là `1/N`, nên N ≥ 50 mỗi chiều; dưới 30 thì kết luận quá yếu.
 - **#6 là khứ hồi** (gửi → ACK về), **không phải** thời gian tin đến máy bên kia. Không đo được một chiều vì hai mốc nằm ở hai máy → dính lệch đồng hồ. Báo cáo phải ghi đúng là "độ trễ ACK".
 - **#7 đo hai con số từ cùng một phép đếm:**
   - *Gói trùng mạng gửi tới* = số dòng `Bo qua ban trung id=` → **ghi nhận**, đây là bằng chứng cơ chế chống trùng **hoạt động**.

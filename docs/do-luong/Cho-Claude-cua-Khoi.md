@@ -45,9 +45,11 @@ Trong hướng dẫn, mình là "Khôi" / máy 2. Cụ thể bạn giúp mình:
      Nếu là debug=false thì DỪNG, sửa lại rồi mở app lại. Thiếu cờ này là mất
      2 trong 10 đại lượng, cả buổi đo phải làm lại.
 
-3. Phần C — lúc đo: mình tự dùng app (vào phòng, nhận tin, nhận file, gửi lại
-   3 file đó). Mỗi trường hợp làm 3 lần liền nhau, KHÔNG đóng app, KHÔNG dọn
-   log giữa các lần. Bạn không cần làm gì, chỉ nhắc mình nếu bỏ sót bước nào.
+3. Phần C — lúc đo: mình tự dùng app (vào phòng, nhắn qua lại với Huy khoảng
+   4-5 phút - mỗi người ít nhất 50 tin, gõ gì cũng được, không cần đánh số,
+   nhịp đều ~1 giây một tin, đừng dán hàng loạt; rồi nhận 3 file và gửi lại
+   đúng 3 file đó). Mỗi trường hợp làm 3 lần liền nhau, KHÔNG đóng app,
+   KHÔNG dọn log giữa các lần. Bạn không cần làm gì, chỉ nhắc mình nếu bỏ sót.
 
 4. Phần D — cuối MỖI TRƯỜNG HỢP, chạy đúng một lệnh (chạy TRƯỚC khi mình
    đổi mạng, vì script đo RTT bằng ping):
