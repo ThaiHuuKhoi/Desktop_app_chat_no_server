@@ -5,13 +5,19 @@
 # thanh mot file zip tren Desktop. Gui dung file zip do, khong can ghi phieu.
 #
 # Cach dung:
-#   powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten huy
+#   powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten huy -TH TH1
+#
+# -Ten : "huy" hoac "khoi"
+# -TH  : ma truong hop vua do: TH1 (cung wifi) / TH2 (khac mang) / TH3 (4G)
 #
 # Luu y: phai chay TRUOC khi doi mang (vi script do RTT bang ping).
 
 param(
     [Parameter(Mandatory = $true)]
-    [string]$Ten
+    [string]$Ten,
+
+    [Parameter(Mandatory = $true)]
+    [string]$TH
 )
 
 $ErrorActionPreference = "Continue"
@@ -28,6 +34,7 @@ Add-Line "=============================================="
 Add-Line " THONG TIN MOI TRUONG DO - tu dong thu thap"
 Add-Line "=============================================="
 Add-Line ("Ten dat cho may nay : " + $Ten)
+Add-Line ("Truong hop vua do   : " + $TH)
 Add-Line ("Hostname            : " + $env:COMPUTERNAME)
 Add-Line ("Thoi diem chay      : " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss K"))
 Add-Line ("Mui gio he thong    : " + (Get-TimeZone).Id)
@@ -181,13 +188,31 @@ if ($leak) {
 Add-Line ("JAVA_TOOL_OPTIONS hien tai: " + $env:JAVA_TOOL_OPTIONS)
 Add-Line ""
 
-# ---------- 7. Ghi file va nen ----------
+# ---------- 7. Liet ke cac lan do tim thay trong log ----------
+Add-Line "--- CAC LAN DO TIM THAY TRONG LOG ---"
+if ($newest) {
+    $phien = Select-String -Path (Join-Path $logDir "*.log") -Pattern 'Tao phien: toi=' -ErrorAction SilentlyContinue
+    if ($phien) {
+        Add-Line ("  Tong so lan vao phong: " + $phien.Count)
+        foreach ($p in $phien) { Add-Line ("  " + $p.Line.Trim()) }
+    } else {
+        Add-Line "  >>> CANH BAO: khong thay dong 'Tao phien' nao. Log nay chua co lan do nao!"
+    }
+    $kichCo = [math]::Round(((Get-ChildItem (Join-Path $logDir "*.log") | Measure-Object Length -Sum).Sum / 1MB), 1)
+    Add-Line ("  Tong kich co log: " + $kichCo + " MB (toi da luu duoc 25 MB truoc khi bi ghi de)")
+    if ($kichCo -gt 18) {
+        Add-Line "  >>> CANH BAO: log gan day. Lan sau nen chay script sau MOI lan do, dung doi het 3 lan."
+    }
+}
+Add-Line ""
+
+# ---------- 8. Ghi file va nen ----------
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Force $logDir | Out-Null }
-$infoPath = Join-Path $logDir ("moi-truong-" + $Ten + ".txt")
+$infoPath = Join-Path $logDir ("moi-truong-" + $Ten + "-" + $TH + ".txt")
 $lines | Out-File -FilePath $infoPath -Encoding utf8
 
 $desktop = [Environment]::GetFolderPath('Desktop')
-$zip = Join-Path $desktop ("log-" + $Ten + "-" + (Get-Date -f 'yyyyMMdd-HHmm') + ".zip")
+$zip = Join-Path $desktop ("log-" + $TH + "-" + $Ten + "-" + (Get-Date -f 'yyyyMMdd-HHmm') + ".zip")
 Compress-Archive -Path (Join-Path $logDir "*") -DestinationPath $zip -Force
 
 Write-Host ""

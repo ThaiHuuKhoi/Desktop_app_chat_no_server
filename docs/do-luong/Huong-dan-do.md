@@ -117,11 +117,19 @@ Gọi Zalo/Messenger và **giữ suốt buổi đo** — cần để điều ph�
 
 ---
 
-## Phần B — Trước **mỗi lần** đo *(~5 phút, cả hai máy làm song song)*
+## Phần B — Vào đầu **mỗi trường hợp** *(~5 phút, cả hai máy làm song song)*
+
+> **Nhịp làm việc:** Phần B làm **một lần cho mỗi trường hợp** (TH1, TH2, TH3), không phải mỗi lần đo. Trong một trường hợp, app **mở liên tục**, hai bạn làm 3 lần đo liền nhau rồi mới chạy script ở Phần D.
+>
+> ```
+> TH1: B (dọn log, mở app, bỏ đi 1 lần) → C ×3 → D (script, ra 1 zip)
+> TH2: đổi mạng → B → C ×3 → D (ra 1 zip)
+> TH3: đổi sang 4G → B → C ×3 → D (ra 1 zip)
+> ```
 
 ### B1. Đóng app và dọn log cũ
 
-Nếu không dọn, log sẽ lẫn các lần chạy trước và mình không tách được số liệu.
+Nếu không dọn, log của trường hợp trước sẽ lẫn vào và mình không tách được.
 
 ```powershell
 $d = "$env:USERPROFILE\.chat-p2p-java\logs"
@@ -136,11 +144,11 @@ Lệnh này **chuyển** log cũ vào thư mục con chứ không xoá — an to
 
 YouTube, game, tải file, OneDrive, VPN, cập nhật Windows. Mở Task Manager → tab **Performance → Wi-Fi** xem đường biểu đồ có gần 0 chưa.
 
-Có gì không tắt được thì **ghi vào phiếu** — ô đó sẽ bị loại khỏi so sánh chứ không được im lặng bỏ qua.
+Có gì không tắt được thì nói cho nhau biết — script sẽ đo tải mạng nền và tự cảnh báo, nên mình sẽ thấy trong log và loại ô đó khỏi so sánh.
 
 ### B3. Mở app với cờ debug
 
-Làm lại đúng lệnh ở **A2**, rồi kiểm tra lại dòng `debug=true`. Kiểm tra mỗi lần, không tin vào lần trước.
+Làm lại đúng lệnh ở **A2**, rồi kiểm tra lại dòng `debug=true`. Kiểm tra ở **mỗi trường hợp**, không tin vào trường hợp trước.
 
 ### B4. Chờ 1 phút, rồi **kết nối thử một lần bỏ đi**
 
@@ -179,43 +187,103 @@ Không có bước nào phải ghi chép. Thông tin về mạng, RTT, vai trò,
 - **Bước 5, 6 — bấm Nhận ngay.** Đồng hồ đo tốc độ chạy từ lúc bấm Nhận, nên do dự 30 giây là làm tốc độ đo được tụt xuống. Code đã trừ phần "người nhận suy nghĩ" trước khi bấm, nhưng từ lúc bấm là tính.
 - **Bước 6 — cả hai chiều đều phải gửi.** Chiều Huy→Khôi và Khôi→Huy là hai số liệu khác nhau, thiếu một chiều là mất nửa nhóm truyền file.
 
-### Mỗi trường hợp làm **3 lần**
+### Mỗi trường hợp làm **3 lần đo liền nhau**
 
-Lặp Phần B + Phần C ba lần cho mỗi hoàn cảnh mạng. Lấy trung vị 3 lần, không lấy trung bình — một lần dở sẽ không kéo lệch kết luận.
-
-### Các hoàn cảnh mạng cần đo
-
-| Mã | Hoàn cảnh | Kỳ vọng loại đường truyền |
-|---|---|---|
-| **TH1** | Hai máy cùng một wifi | Direct P2P |
-| **TH2** | Hai máy khác mạng (wifi nhà mỗi người) | Direct hoặc TURN, tuỳ NAT |
-| **TH3** | Một máy dùng 4G chia sẻ từ điện thoại | Thường TURN Relay |
-
-3 hoàn cảnh × 3 lần = **9 lần đo**, mỗi lần ~15 phút ⇒ khoảng **2,5 giờ**. Chia làm hai buổi cũng được, miễn ghi rõ ngày từng lần.
-
-**Ưu tiên nếu thiếu thời gian:** làm TH1 trước (dễ nhất, kiểm tra quy trình có chạy không), rồi TH3 (giá trị nhất cho đồ án — chứng minh TURN cứu được ca NAT đối xứng), cuối cùng TH2.
-
-> **Lần đo đầu tiên của cả buổi nên coi là đo thử.** Làm xong gửi log cho mình kiểm trước. Mình soát xem log có đủ các dòng cần thiết không, phiếu có thiếu ô nào không. Đúng rồi mới đo 9 lần thật — tránh đo cả buổi xong mới phát hiện thiếu cờ debug.
+Trong một trường hợp, **không đóng app, không dọn log** giữa các lần. Chỉ cần rời phòng, tạo phòng mới tên khác, làm lại Phần C. Lấy trung vị 3 lần, không lấy trung bình — một lần dở sẽ không kéo lệch kết luận.
 
 ---
 
-## Phần D — Cuối buổi: một lệnh duy nhất
+## Phần C2 — Ba trường hợp: dựng mạng thế nào
 
-**Chạy ngay khi đo xong, khi hai máy VẪN CÒN ở mạng vừa đo** — script đo RTT bằng ping nên đổi mạng rồi thì số ping sai.
+### TH1 — Hai máy **cùng một wifi**
 
-Máy Huy:
+**Dựng:** hai bạn ngồi cùng một chỗ, cả hai nối vào **cùng một wifi**. Kiểm tra bằng cách so IP nội bộ: hai máy phải cùng dải, ví dụ `192.168.1.x`.
+
+**Kỳ vọng:** đường truyền **Direct P2P**, loại `typ host`. RTT thấp nhất (~1–20 ms), tốc độ file cao nhất.
+
+**Ý nghĩa cho đồ án:** đây là **trần trên** — số liệu tốt nhất app đạt được khi mạng không gây khó. Mọi trường hợp sau so với mốc này.
+
+**Lưu ý:** nhiều wifi công cộng (trường, quán) bật *AP isolation* chặn hai máy nói chuyện trực tiếp. Nếu TH1 lại ra TURN Relay thì đó là lý do — **không phải lỗi app**, ghi nhận lại và nếu được thì làm lại TH1 ở wifi nhà.
+
+---
+
+### TH2 — Hai máy **khác mạng, mỗi người ở nhà mình**
+
+**Dựng:** mỗi người ở nhà, dùng wifi riêng. Không cần làm gì thêm — đây là cách dùng app thật nhất.
+
+**Kỳ vọng:** Direct P2P qua `typ srflx` nếu NAT hai bên cho phép, hoặc TURN Relay nếu không. **Cả hai kết quả đều là kết quả đúng** — biết được NAT nhà ai cho đi thẳng chính là một phát hiện của đồ án.
+
+**Ý nghĩa cho đồ án:** đây là **trường hợp tiêu biểu**, gần nhất với người dùng thật.
+
+**Lưu ý:** nếu nhà ai có **IPv6 công khai** thì rất dễ đi thẳng. Script tự ghi IPv6, mình sẽ thấy và giải thích được trong báo cáo.
+
+---
+
+### TH3 — **Một máy dùng 4G** chia sẻ từ điện thoại
+
+**Dựng:**
+
+1. Một người *(gợi ý: Khôi, để Huy giữ mạng ổn định)* bật **điểm truy cập di động** trên điện thoại
+2. Rút/ngắt wifi trên laptop, nối laptop vào wifi của điện thoại
+3. Kiểm tra: IP nội bộ đổi sang dải của điện thoại, thường `192.168.43.x`
+4. Người kia **vẫn giữ wifi bình thường**
+5. Vào lại Phần B *(dọn log, mở app lại, bỏ đi một lần)* — vì đã đổi mạng
+
+**Kỳ vọng:** **TURN Relay**. Mạng 4G của nhà mạng Việt Nam hầu hết là NAT đối xứng hoặc CGNAT, không cho đi thẳng.
+
+**Ý nghĩa cho đồ án:** đây là **trường hợp giá trị nhất**. Nó chứng minh app vẫn hoạt động ở hoàn cảnh xấu nhất, và chứng minh TURN relay không phải tính năng trang trí. Nếu bỏ TH3 thì mất luôn phần biện luận "vì sao cần TURN".
+
+**Lưu ý:** 4G tốn dữ liệu. Ba lần đo × 2 chiều × ~11 MB ≈ **70 MB**. Kiểm tra gói data trước.
+
+---
+
+### Tổng lượng việc
+
+| | Số lần đo | Số zip thu được | Thời gian |
+|---|---|---|---|
+| TH1 | 3 | 2 *(mỗi máy 1)* | ~50 phút |
+| TH2 | 3 | 2 | ~50 phút |
+| TH3 | 3 | 2 | ~60 phút *(qua TURN chậm hơn)* |
+| **Tổng** | **9** | **6** | **~2,5–3 giờ** |
+
+Chia hai, ba buổi đều được — mỗi trường hợp độc lập, zip có ghi ngày giờ.
+
+**Ưu tiên nếu thiếu thời gian:** TH1 → TH3 → TH2. TH1 trước để kiểm tra quy trình chạy được; TH3 kế tiếp vì giá trị nhất; TH2 làm sau cũng được.
+
+> **Lần đo đầu tiên của TH1 nên coi là đo thử.** Làm xong một lần, chạy script, gửi mình zip đó trước. Mình soát xem log có đủ các dòng cần thiết không. Đúng rồi mới đo tiếp — tránh đo cả buổi xong mới phát hiện thiếu cờ debug.
+
+---
+
+## Phần D — Cuối mỗi trường hợp: một lệnh duy nhất
+
+**Chạy ngay khi xong 3 lần đo của một trường hợp, khi hai máy VẪN CÒN ở mạng vừa đo** — script đo RTT bằng ping, đổi mạng rồi thì số ping sai.
+
+Máy Huy *(đổi `TH1` thành `TH2` / `TH3` tuỳ trường hợp vừa đo)*:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten huy
+powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten huy -TH TH1
 ```
 
 Máy Khôi:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten khoi
+powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten khoi -TH TH1
 ```
 
-Script mất khoảng 1 phút *(chủ yếu là chờ ping và đo tải mạng nền)*, rồi in ra đường dẫn một file zip trên Desktop. **Gửi đúng file zip đó.** Xong.
+Script mất khoảng 1 phút *(chủ yếu là chờ ping và đo tải mạng nền)*, rồi in ra đường dẫn một file zip trên Desktop, tên dạng `log-TH1-huy-20261207-2045.zip`. **Gửi đúng file zip đó.**
+
+Script cũng tự liệt kê **các lần đo tìm thấy trong log** và cảnh báo nếu không thấy lần nào, hoặc nếu log sắp đầy. Đọc mấy dòng cuối màn hình trước khi gửi:
+
+```
+--- CAC LAN DO TIM THAY TRONG LOG ---
+  Tong so lan vao phong: 4
+  ... Tao phien: toi=huy (a1b2c3d4), phong=bo-di, ...
+  ... Tao phien: toi=huy (a1b2c3d4), phong=do-TH1-01, ...
+  ... Tao phien: toi=huy (a1b2c3d4), phong=do-TH1-02, ...
+  ... Tao phien: toi=huy (a1b2c3d4), phong=do-TH1-03, ...
+```
+
+Thấy đủ 3 phòng `do-TH1-01/02/03` *(cộng phòng `bo-di`)* là đúng. Thiếu phòng nào thì lần đo đó không vào được log — đo lại ngay, đừng gửi rồi mới biết.
 
 ### Script tự lấy những gì
 
@@ -239,15 +307,17 @@ Ngưỡng của đại lượng #10 là 100% đạt, nên bình thường sẽ *
 
 > Muốn bỏ luôn việc này thì cần **thêm 2 dòng log** vào nhánh thất bại của `FileTransferManager`. Khi đó log tự ghi lý do và không còn gì phải làm bằng tay. Đổi lại: hai máy phải build lại và commit mới phải giống nhau. Bạn quyết định — mình làm được bất cứ lúc nào.
 
-### Gửi gì
+### Gửi gì — sau **mỗi trường hợp**
 
 | # | Thứ cần gửi |
 |---|---|
-| 1 | `log-huy-<ngày-giờ>.zip` *(script tự tạo)* |
-| 2 | `log-khoi-<ngày-giờ>.zip` *(script tự tạo)* |
+| 1 | `log-<TH>-huy-<ngày-giờ>.zip` *(script tự tạo)* |
+| 2 | `log-<TH>-khoi-<ngày-giờ>.zip` *(script tự tạo)* |
 | 3 | Ảnh chụp — **chỉ khi** có lỗi truyền file |
 
-Hết. Không phiếu, không ghi chép.
+**Gửi ngay sau mỗi trường hợp, đừng dồn đến cuối.** Mình soát luôn, có vấn đề gì thì sửa trước khi làm trường hợp tiếp — thay vì đo hết 3 trường hợp rồi mới phát hiện sai từ đầu.
+
+Xong cả 3 trường hợp thì mình có **6 file zip**. Hết. Không phiếu, không ghi chép.
 
 ---
 
@@ -283,10 +353,10 @@ Gửi cho nhau để tính số liệu thì không sao. Nhưng nếu đưa log v
 
 ## Tóm tắt một trang
 
-1. **Chuẩn bị:** cùng commit → build → tạo 3 file thử → chạy thử script *(A1–A5)*
-2. **Mỗi lần đo:** dọn log → tắt app mạng → mở app với `JAVA_TOOL_OPTIONS` → kiểm `debug=true` → chờ 1 phút → kết nối thử bỏ đi *(B1–B4)*
-3. **Đo:** phòng tên mới → vào phòng → 100 tin đánh số cách 1 s → 3 file hai chiều *(C, 8 bước, không ghi chép)*
-4. **Lặp:** 3 lần mỗi hoàn cảnh, 3 hoàn cảnh TH1/TH2/TH3
-5. **Gửi:** mỗi máy chạy `thu-thap.ps1` một lần → gửi 2 file zip *(D)*
+1. **Chuẩn bị một lần:** cùng commit → build → tạo 3 file thử → chạy thử script *(A1–A5)*
+2. **Đầu mỗi trường hợp:** dựng mạng *(C2)* → dọn log → tắt app mạng → mở app với `JAVA_TOOL_OPTIONS` → kiểm `debug=true` → chờ 1 phút → kết nối thử bỏ đi *(B1–B4)*
+3. **Đo 3 lần liền nhau:** phòng tên mới → vào phòng → 100 tin đánh số cách 1 s → 3 file hai chiều *(C, 8 bước, không ghi chép, không đóng app)*
+4. **Cuối trường hợp:** mỗi máy chạy `thu-thap.ps1 -TH <TH>` → gửi 2 file zip *(D)*
+5. **Lặp** bước 2–4 cho TH1, TH2, TH3 ⇒ tổng **9 lần đo, 6 file zip**
 
 Phần còn lại — đọc log, tính 10 đại lượng, đối chiếu ngưỡng, viết báo cáo — là việc của mình.

@@ -1,6 +1,16 @@
 # Gửi Claude của Khôi
 
+*(Khôi = vai A trong đồ án — phần mạng. Máy 2 trong buổi đo.)*
+
 **Cách dùng:** Khôi mở Claude Code trong thư mục dự án trên máy mình, rồi **dán nguyên khối dưới đây** làm tin nhắn đầu tiên.
+
+**Trước đó Khôi cần lấy code về:**
+
+```
+git fetch origin
+git checkout docs-ke-hoach-do-luong
+git pull
+```
 
 ---
 
@@ -24,7 +34,9 @@ Trong hướng dẫn, mình là "Khôi" / máy 2. Cụ thể bạn giúp mình:
    - Tạo bộ 3 file thử bằng đúng lệnh PowerShell trong Phần A3
      (kích thước phải đúng 52428 / 1048576 / 10485760 byte).
 
-2. Phần B — mở app đúng cách, đây là bước quan trọng nhất:
+2. Phần B — mở app đúng cách, đây là bước quan trọng nhất. Làm lại Phần B
+   mỗi khi bắt đầu một TRƯỜNG HỢP mới (TH1 cùng wifi / TH2 khác mạng /
+   TH3 mình dùng 4G), không phải mỗi lần đo:
    - Dọn log cũ theo lệnh ở B1.
    - Mở app với biến môi trường, trong CÙNG một cửa sổ PowerShell:
         $env:JAVA_TOOL_OPTIONS = "-Dchat.debug=true"
@@ -34,11 +46,31 @@ Trong hướng dẫn, mình là "Khôi" / máy 2. Cụ thể bạn giúp mình:
      2 trong 10 đại lượng, cả buổi đo phải làm lại.
 
 3. Phần C — lúc đo: mình tự dùng app (vào phòng, nhận tin, nhận file, gửi lại
-   3 file đó). Bạn không cần làm gì, chỉ nhắc mình nếu mình bỏ sót bước nào.
+   3 file đó). Mỗi trường hợp làm 3 lần liền nhau, KHÔNG đóng app, KHÔNG dọn
+   log giữa các lần. Bạn không cần làm gì, chỉ nhắc mình nếu bỏ sót bước nào.
 
-4. Phần D — cuối buổi, chạy đúng một lệnh (chạy TRƯỚC khi mình đổi mạng):
-        powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten khoi
+4. Phần D — cuối MỖI TRƯỜNG HỢP, chạy đúng một lệnh (chạy TRƯỚC khi mình
+   đổi mạng, vì script đo RTT bằng ping):
+        powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten khoi -TH TH1
+   Đổi TH1 thành TH2 / TH3 tuỳ trường hợp vừa đo.
+   Script in ra danh sách các lần đo tìm thấy trong log - kiểm giúp mình có
+   đủ 3 phòng do-TH*-01/02/03 không. Thiếu thì bảo mình đo lại ngay.
    Rồi báo mình đường dẫn file zip để mình gửi cho Huy.
+
+Ba trường hợp mạng sẽ đo, và việc của riêng mình trong từng cái:
+
+- TH1 — hai máy cùng một wifi. Mình ngồi cùng chỗ với Huy, nối cùng wifi.
+  Bạn kiểm giúp IP nội bộ của mình có cùng dải với máy Huy không (192.168.1.x).
+- TH2 — mỗi người ở nhà mình, wifi riêng. Không phải làm gì thêm.
+- TH3 — MÌNH là người dùng 4G. Việc của mình:
+    1. bật điểm truy cập di động trên điện thoại
+    2. ngắt wifi laptop, nối laptop vào wifi của điện thoại
+    3. kiểm IP nội bộ đã đổi sang dải của điện thoại (thường 192.168.43.x)
+    4. làm lại Phần B vì đã đổi mạng
+  TH3 tốn khoảng 70 MB data cho 3 lần đo - bạn nhắc mình kiểm gói data trước.
+
+Mỗi trường hợp: Phần B một lần, rồi 3 lần đo, rồi Phần D một lần.
+Xong mỗi trường hợp mình gửi Huy 1 file zip, rồi mới chuyển sang trường hợp sau.
 
 Mấy giới hạn bắt buộc, xin bạn tuân thủ:
 
