@@ -31,8 +31,10 @@ Trong hướng dẫn, mình là "Khôi" / máy 2. Cụ thể bạn giúp mình:
    - Kiểm tra repo đang ở commit nào (git rev-parse --short HEAD) và báo mình,
      để mình đọc cho Huy xem có trùng không. Nếu không trùng thì git pull.
    - Build: mvn -q -DskipTests install
-   - Tạo bộ 3 file thử bằng đúng lệnh PowerShell trong Phần A3
-     (kích thước phải đúng 52428 / 1048576 / 10485760 byte).
+   - Bộ 3 file thử: Huy copy sang cho mình (USB hoặc Zalo). KHÔNG tự tạo file
+     khác - hai máy phải dùng đúng cùng một bộ, nếu không thì tốc độ truyền
+     file của hai chiều không so sánh được. Bạn kiểm giúp kích thước từng byte
+     có trùng con số Huy báo không.
 
 2. Phần B — mở app đúng cách, đây là bước quan trọng nhất. Làm lại Phần B
    mỗi khi bắt đầu một TRƯỜNG HỢP mới (TH1 cùng wifi / TH2 khác mạng /
@@ -92,8 +94,79 @@ Bắt đầu bằng việc đọc hai file trên và báo mình commit hiện t�
 
 ---
 
+## Toàn bộ lệnh cho máy Khôi
+
+Phần này để **Khôi tự chạy**, không cần qua Claude. Giống hệt lệnh của máy Huy, chỉ khác `-Ten khoi`. Mọi lệnh dùng `$env:USERPROFILE` nên tự đúng với tên người dùng Windows của Khôi.
+
+### Một lần, trước buổi đo
+
+```powershell
+# 1. Lay code - cung branch voi Huy la tu dong cung commit
+git fetch origin
+git checkout docs-ke-hoach-do-luong
+git pull
+git rev-parse --short HEAD        # doc chuoi nay cho Huy doi chieu
+
+# 2. Build
+mvn -q -DskipTests install
+
+# 3. Kiem bo 3 file thu Huy copy sang (KHONG tu tao)
+Get-ChildItem "$env:USERPROFILE\Desktop\file-thu" | Select-Object Name, Length
+#    3 con so Length phai trung con so Huy bao
+
+# 4. Chay thu script thu thap (chua co log nen no se bao thieu - binh thuong)
+powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten khoi -TH thu
+```
+
+### Đầu **mỗi trường hợp** (TH1 / TH2 / TH3)
+
+```powershell
+# 0. Kiem IP noi bo, doc cho Huy de xac nhan dung hoan canh mang
+ipconfig | Select-String "IPv4"
+#    TH1: phai CUNG dai voi may Huy (vd ca hai 192.168.1.x)
+#    TH2: khac dai la dung
+#    TH3: phai la dai cua dien thoai, thuong 192.168.43.x
+
+# 1. Dong app, don log cu (chuyen vao thu muc con, khong xoa)
+$d = "$env:USERPROFILE\.chat-p2p-java\logs"
+$cu = "$d\truoc-$(Get-Date -f yyyyMMdd-HHmm)"
+New-Item -ItemType Directory -Force $cu | Out-Null
+Move-Item "$d\*.log" $cu -Force
+
+# 2. Mo app VOI co debug - phai dat bien trong CUNG cua so nay
+$env:JAVA_TOOL_OPTIONS = "-Dchat.debug=true"
+mvn -pl client-javafx -am javafx:run
+```
+
+```powershell
+# 3. MO CUA SO POWERSHELL THU HAI roi kiem - dong dau phai co debug=true
+Get-Content "$env:USERPROFILE\.chat-p2p-java\logs\client-0.log" -TotalCount 3
+```
+
+Thấy `debug=false` thì **đóng app, làm lại bước 2**. Thiếu cờ này là mất 2 trong 10 đại lượng và phải đo lại cả trường hợp.
+
+### Cuối **mỗi trường hợp** — chạy trước khi đổi mạng
+
+```powershell
+powershell -ExecutionPolicy Bypass -File docs\do-luong\thu-thap.ps1 -Ten khoi -TH TH1
+```
+
+Đổi `TH1` thành `TH2` / `TH3` tuỳ trường hợp vừa đo. Rồi gửi Huy file zip script in ra.
+
+### Riêng TH3 — Khôi là người dùng 4G
+
+1. Bật điểm truy cập di động trên điện thoại
+2. Ngắt wifi laptop, nối laptop vào wifi của điện thoại
+3. Chạy lại **cả phần "Đầu mỗi trường hợp"** ở trên — bước 0 sẽ xác nhận IP đã đổi sang dải của điện thoại
+
+Ba lần đo TH3 tốn khoảng **70 MB data**, kiểm gói trước.
+
+---
+
 ## Ghi chú cho Huy
 
-- Khối trên cố ý **không** nhắc tới đường dẫn `ĐATN` — đó là vấn đề riêng của máy bạn.
+- Khối trên cố ý **không** nhắc tới đường dẫn `ĐATN` — đó là vấn đề riêng của máy bạn. Lệnh của Khôi dùng `$env:USERPROFILE` và đường dẫn tương đối nên tự đúng với máy bạn ấy.
+- Phần "Toàn bộ lệnh cho máy Khôi" là bản đầy đủ, **bằng đúng số lệnh bạn có** — để Khôi chạy được dù Claude bên đó không đọc đúng file hướng dẫn.
+- **Bạn phải copy 3 file thử sang cho Khôi.** Khối trên đã sửa thành "không tự tạo" — vì bộ file của bạn giờ cắt từ file CSV nên Khôi không thể sinh lại được. Nhớ báo cả 3 con số `Length` để bên đó kiểm chéo.
 - Chỗ dễ sai nhất ở máy Khôi là **cờ `debug=true`**, nên khối trên nhấn mạnh và yêu cầu kiểm tra bằng chứng cứ (đọc dòng đầu log), không chỉ "chạy lệnh này".
 - Khối trên nói rõ Claude bên Khôi **không** tính số liệu — để tránh hai bên tính theo hai cách khác nhau rồi số không khớp. Việc tính gom về một chỗ.
