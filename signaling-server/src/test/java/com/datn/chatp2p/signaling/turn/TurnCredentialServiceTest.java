@@ -43,11 +43,24 @@ class TurnCredentialServiceTest {
 
     @Test
     void controllerRateLimitsPerIp() {
-        TurnController controller = new TurnController(new TurnCredentialService("s", "h", 3478, 60, FIXED));
+        TurnController controller = new TurnController(new TurnCredentialService("s", "h", 3478, 60, FIXED),
+                token -> true);
         for (int i = 0; i < TurnController.MAX_REQUESTS_PER_MINUTE; i++) {
             assertTrue(controller.allow("1.2.3.4"));
         }
         assertFalse(controller.allow("1.2.3.4"));
         assertTrue(controller.allow("5.6.7.8"), "Moi IP tinh rieng");
+    }
+
+    /** Chi nguoi da dang nhap moi lay duoc tai khoan TURN - nguoi la khong dung nho coturn cua nhom. */
+    @Test
+    void controllerRequiresValidBearerToken() {
+        TurnController controller = new TurnController(new TurnCredentialService("s", "h", 3478, 60, FIXED),
+                "token-hop-le"::equals);
+        assertTrue(controller.authorized("Bearer token-hop-le"));
+        assertFalse(controller.authorized(null), "Khong co header");
+        assertFalse(controller.authorized("Bearer "), "Token rong");
+        assertFalse(controller.authorized("token-hop-le"), "Thieu tien to Bearer");
+        assertFalse(controller.authorized("Bearer token-gia"), "Token sai hoac het han");
     }
 }

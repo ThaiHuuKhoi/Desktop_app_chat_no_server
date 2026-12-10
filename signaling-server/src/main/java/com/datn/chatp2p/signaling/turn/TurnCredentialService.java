@@ -38,7 +38,7 @@ public class TurnCredentialService {
     public TurnCredentialService(@Value("${chat-p2p.turn.secret:}") String secret,
                                  @Value("${chat-p2p.turn.host:}") String host,
                                  @Value("${chat-p2p.turn.port:3478}") int port,
-                                 @Value("${chat-p2p.turn.ttl-seconds:21600}") long ttlSeconds) {
+                                 @Value("${chat-p2p.turn.ttl-seconds:1800}") long ttlSeconds) {
         this(secret, host, port, ttlSeconds, Clock.systemUTC());
     }
 

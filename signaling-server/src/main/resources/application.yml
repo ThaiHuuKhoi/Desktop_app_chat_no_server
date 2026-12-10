@@ -30,4 +30,5 @@ chat-p2p:
     secret: ${CHAT_P2P_TURN_SECRET:}
     host: ${CHAT_P2P_TURN_HOST:}
     port: ${CHAT_P2P_TURN_PORT:3478}
-    ttl-seconds: ${CHAT_P2P_TURN_TTL_SECONDS:21600}
+    # 30 phut: tai khoan lo ra ngoai cung chi dung duoc it lau (truoc day 6 gio).
+    ttl-seconds: ${CHAT_P2P_TURN_TTL_SECONDS:1800}
