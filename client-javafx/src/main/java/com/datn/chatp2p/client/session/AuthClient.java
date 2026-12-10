@@ -111,44 +111,6 @@ public final class AuthClient {
         }
     }
 
-    /**
-     * Xin tai khoan TURN tam thoi tu server ({@code GET /turn-credentials}, qua https). Server chi cap
-     * cho nguoi da dang nhap, nen chua co token thi khong hoi. Khong bao gio nem loi: server khong cau
-     * hinh TURN / tu choi / loi mang thi tra danh sach rong (van ket noi truc tiep duoc).
-     */
-    public List<com.datn.chatp2p.p2p.ice.TurnServerConfig> turnServers(String serverUri, String token) {
-        if (token == null || token.isBlank()) {
-            LOG.info("Chua dang nhap: khong xin tai khoan TURN, chi ket noi truc tiep");
-            return List.of();
-        }
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(httpBase(serverUri) + "/turn-credentials"))
-                    .timeout(Duration.ofSeconds(5))
-                    .header("Authorization", "Bearer " + token)
-                    .GET().build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) {
-                LOG.info(() -> "Server khong cap TURN (HTTP " + response.statusCode() + ")");
-                return List.of();
-            }
-            TurnCredentials credentials = JSON.readValue(response.body(), TurnCredentials.class);
-            LOG.info(() -> "Nhan tai khoan TURN tam thoi tu server: " + credentials.host() + ":" + credentials.port()
-                    + ", het han sau " + credentials.ttlSeconds() / 60 + " phut, mat khau="
-                    + SecretLogging.reveal(credentials.password()));
-            return List.of(new com.datn.chatp2p.p2p.ice.TurnServerConfig(
-                    new org.ice4j.TransportAddress(credentials.host(), credentials.port(), org.ice4j.Transport.UDP),
-                    credentials.username(), credentials.password()));
-        } catch (IOException | RuntimeException e) {
-            LOG.warning(() -> "Khong lay duoc tai khoan TURN tu server: " + e.getMessage());
-            return List.of();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return List.of();
-        }
-    }
-
-    private record TurnCredentials(String host, int port, String username, String password, long ttlSeconds) {
-    }
 
     private <T> T post(String serverUri, String path, Object body, Class<T> responseType) {
         return post(serverUri, path, null, body, responseType);

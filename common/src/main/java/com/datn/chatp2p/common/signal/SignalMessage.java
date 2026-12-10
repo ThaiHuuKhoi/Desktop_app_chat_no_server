@@ -45,6 +45,14 @@ public class SignalMessage {
      * gio gui truong nay di.
      */
     private String rejoinKey;
+    /**
+     * Chi server dat, trong PEER_LIST (gui nguoi vua vao) va PEER_JOINED (gui tung nguoi dang o trong phong):
+     * tai khoan TURN tam thoi danh rieng cho nguoi nhan. Chi nguoi da vao phong moi duoc cap - ke ca khach -
+     * thay cho {@code GET /turn-credentials} ma truoc day ai cung goi duoc. Gui kem PEER_JOINED de nguoi ngoi
+     * trong phong lau van co tai khoan con han khi tao ket noi ICE toi nguoi moi. {@code null} = server khong
+     * cau hinh TURN, server cu, hoac nguoi nhan da xin qua nhieu.
+     */
+    private TurnCredentials turn;
 
     /** Tu phien ban nay client hieu {@code authenticated} / {@code identityKey} trong PEER_LIST / PEER_JOINED. */
     public static final int ACCOUNT_INFO_PROTOCOL_VERSION = 2;
@@ -153,6 +161,74 @@ public class SignalMessage {
 
     public List<PeerInfo> getPeers() {
         return peers;
+    }
+
+    public TurnCredentials getTurn() {
+        return turn;
+    }
+
+    public void setTurn(TurnCredentials turn) {
+        this.turn = turn;
+    }
+
+    /** Tai khoan TURN tam thoi theo co che TURN REST API cua coturn - xem {@link SignalMessage#getTurn()}. */
+    public static class TurnCredentials {
+        private String host;
+        private int port;
+        private String username;
+        private String password;
+        private long ttlSeconds;
+
+        public TurnCredentials() {
+        }
+
+        public TurnCredentials(String host, int port, String username, String password, long ttlSeconds) {
+            this.host = host;
+            this.port = port;
+            this.username = username;
+            this.password = password;
+            this.ttlSeconds = ttlSeconds;
+        }
+
+        public String getHost() {
+            return host;
+        }
+
+        public void setHost(String host) {
+            this.host = host;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public long getTtlSeconds() {
+            return ttlSeconds;
+        }
+
+        public void setTtlSeconds(long ttlSeconds) {
+            this.ttlSeconds = ttlSeconds;
+        }
     }
 
     public void setPeers(List<PeerInfo> peers) {

@@ -18,7 +18,8 @@ import com.datn.chatp2p.signaling.auth.AuthService;
 import com.datn.chatp2p.signaling.limit.RequestRateLimiter;
 
 /**
- * {@code GET /turn-credentials}: cap tai khoan TURN tam thoi cho client DA DANG NHAP (header
+ * {@code GET /turn-credentials}: chi con cho client 1.0.3 tro ve truoc; client moi nhan tai khoan TURN qua
+ * PEER_LIST / PEER_JOINED sau khi vao phong (SignalingWebSocketHandler). Cap cho client DA DANG NHAP (header
  * {@code Authorization: Bearer <token>}). Truoc day ai cung lay duoc tai khoan han 6 gio, nen nguoi la
  * co the dung coturn cua nhom lam relay mien phi va tieu het bang thong VPS. Van gioi han
  * {@value #MAX_REQUESTS_PER_MINUTE} lan/phut moi IP, kiem tra truoc token de khong ai dung endpoint nay

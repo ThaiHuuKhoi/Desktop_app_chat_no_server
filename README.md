@@ -97,10 +97,10 @@ Log cua client: `~/.chat-p2p-java/logs/client-0.log` (xoay vong 5 file x 5 MB).
 
 ### Cau hinh TURN
 
-**Nguoi dung khong can cau hinh gi.** Khi vao phong, client goi
-`GET <server>/turn-credentials` (qua https, kem token dang nhap) va nhan 1 tai khoan TURN **tam thoi**
-(het han sau 30 phut), theo co che "TURN REST API" cua coturn. Chua dang nhap thi server khong cap,
-client chi thu ket noi truc tiep.
+**Nguoi dung khong can cau hinh gi.** Sau khi vao phong (tai khoan lan khach), server gui kem
+`PEER_LIST` / `PEER_JOINED` 1 tai khoan TURN **tam thoi** rieng cho nguoi nhan (het han sau 30 phut,
+toi da 60 lan/phut moi IP), theo co che "TURN REST API" cua coturn. Ai chua vao phong thi khong lay
+duoc. `GET <server>/turn-credentials` chi con cho client 1.0.3 tro ve truoc va bat token dang nhap.
 
 Phia server (VPS), coturn va signaling server dung chung 1 khoa bi mat:
 
