@@ -50,10 +50,10 @@ import java.util.logging.Logger;
  * ({@link #admittedPeers}) khi gui {@code ROOM_PROOF} hop le (xem {@link RoomSecret}). Truoc do
  * moi ban tin cua peer bi bo qua va giao dien khong thay peer. Phong cong khai thi nhan vao ngay.
  *
- * <p><b>Lich su cho nguoi moi</b>: khi xac thuc xong danh tinh 1 peer, gui cho peer do lich su
- * chat NHOM ({@link GroupHistory}, toi da 200 tin, khong gom DM) qua {@code MESSAGE_TRANSCRIPT},
- * chia goi + ACK/gui lai. Ca 2 ben deu gui; ben nhan loai trung theo id, nen nguoi moi (lich su
- * rong) chi nhan, con 2 nguoi cu ket noi lai thi bu cho nhau phan con thieu.
+ * <p><b>Lich su cho nguoi moi</b>: khi xac thuc xong danh tinh 1 peer, gui cho peer do cac tin
+ * chat NHOM do CHINH MINH viet ({@link GroupHistory}, toi da 200 tin, khong gom DM) qua
+ * {@code MESSAGE_TRANSCRIPT}, chia goi + ACK/gui lai. Khong ai chuyen tiep tin cua nguoi khac; ben
+ * nhan bo moi tin co tac gia khac nguoi gui. Tin cua nguoi da roi phong vi vay khong con duoc chia se.
  */
 public final class P2pChatSession implements ChatSession {
     private static final Logger LOG = Logger.getLogger(P2pChatSession.class.getName());
@@ -879,11 +879,11 @@ public final class P2pChatSession implements ChatSession {
         if (!historySentTo.add(peerId)) {
             return;
         }
-        List<HistoryMessage> snapshot = history.snapshot();
+        List<HistoryMessage> snapshot = GroupHistory.writtenBy(history.snapshot(), selfPeerId);
         List<List<HistoryMessage>> batches = GroupHistory.batches(snapshot);
         LOG.info(() -> snapshot.isEmpty()
-                ? "Lich su nhom rong - khong co gi de gui cho " + who(peerId)
-                : "Gui lich su cho " + who(peerId) + ": " + snapshot.size() + " tin trong " + batches.size() + " goi");
+                ? "Chua co tin nhom nao cua minh - khong co gi de gui cho " + who(peerId)
+                : "Gui lai tin cua minh cho " + who(peerId) + ": " + snapshot.size() + " tin trong " + batches.size() + " goi");
         for (List<HistoryMessage> batch : batches) {
             MessageTranscriptPayload payload = new MessageTranscriptPayload(UUID.randomUUID().toString(), batch);
             try {
@@ -924,14 +924,8 @@ public final class P2pChatSession implements ChatSession {
             if (historyAcceptedFrom.getOrDefault(peerId, 0) >= GroupHistory.MAX_MESSAGES) {
                 break;
             }
-            if (!GroupHistory.isAcceptable(incoming)) {
-                continue;
-            }
-            // Bao mat: nguoi chia se khong duoc gan tin cho CHINH MINH (nguoi nhan). Lich su chia se
-            // khong xac minh duoc tac gia; neu chap nhan authorId == selfPeerId, tin gia se hien nhu tin
-            // minh viet va bi luu lai thanh "tin cua toi" trong lich su tren may. Tin that cua minh da
-            // co san trong history nen khong mat gi.
-            if (selfPeerId.equals(incoming.authorId())) {
+            // Chi nhan tin do chinh nguoi gui viet: khong ai gan duoc tin cho nguoi khac, ke ca cho minh.
+            if (!GroupHistory.isFromAuthor(incoming, peerId)) {
                 continue;
             }
             HistoryMessage normalized = new HistoryMessage(incoming.id(), incoming.authorId(),

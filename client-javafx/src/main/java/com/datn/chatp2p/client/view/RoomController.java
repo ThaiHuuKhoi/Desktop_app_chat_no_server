@@ -523,8 +523,7 @@ public class RoomController implements ChatSessionListener {
             String sharedBy = displayNames.getOrDefault(fromPeerId, "Một người");
             int added = transcriptManager.mergeGroupHistory(messages, sharedBy);
             if (added > 0) {
-                notice(NoticeKind.INFO, "Đã nhận " + added + " tin nhắn trước đó do " + sharedBy
-                        + " chia sẻ (không xác minh được người viết từng tin)");
+                notice(NoticeKind.INFO, "Đã nhận " + added + " tin nhắn trước đó của " + sharedBy);
                 refreshRoomState();
             }
         });

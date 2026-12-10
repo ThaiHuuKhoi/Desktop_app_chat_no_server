@@ -63,4 +63,26 @@ class GroupHistoryTest {
         }
         assertEquals(List.of(), GroupHistory.batches(List.of()));
     }
+
+    @Test
+    void sendsOnlyOwnMessages() {
+        List<HistoryMessage> all = List.of(
+                new HistoryMessage("1", "alice", "Alice", "cua Alice", 10),
+                new HistoryMessage("2", "bob", "Bob", "cua Bob", 20),
+                new HistoryMessage("3", "alice", "Alice", "cua Alice nua", 30));
+
+        assertEquals(List.of("1", "3"),
+                GroupHistory.writtenBy(all, "alice").stream().map(HistoryMessage::id).toList(),
+                "Alice chi gui lai tin cua Alice, khong chuyen tiep tin cua Bob");
+    }
+
+    @Test
+    void acceptsOnlyMessagesWrittenBySender() {
+        assertTrue(GroupHistory.isFromAuthor(new HistoryMessage("1", "alice", "Alice", "hi", 10), "alice"));
+        assertFalse(GroupHistory.isFromAuthor(new HistoryMessage("2", "bob", "Bob", "gia", 10), "alice"),
+                "Alice khong duoc gan tin cho Bob");
+        assertFalse(GroupHistory.isFromAuthor(new HistoryMessage("3", "me", "Toi", "gia", 10), "alice"),
+                "Alice khong duoc gan tin cho nguoi nhan");
+        assertFalse(GroupHistory.isFromAuthor(new HistoryMessage("4", null, "?", "x", 10), "alice"));
+    }
 }

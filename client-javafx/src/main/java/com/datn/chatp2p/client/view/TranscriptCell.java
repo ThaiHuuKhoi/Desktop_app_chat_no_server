@@ -336,10 +336,9 @@ class TranscriptCell extends ListCell<TranscriptEntry> {
             savedLabel.setTooltip(new Tooltip("Tin nhắn từ lần vào phòng trước, lưu (mã hoá) trên máy bạn"));
             timeRow.getChildren().add(0, savedLabel);
         } else if (sharedBy != null) {
-            Label historyLabel = new Label("lịch sử · " + sharedBy + " chia sẻ", new FontIcon(Feather.CLOCK));
+            Label historyLabel = new Label("tin trước khi bạn vào", new FontIcon(Feather.CLOCK));
             historyLabel.getStyleClass().add("message-history");
-            historyLabel.setTooltip(new Tooltip("Tin nhắn trước khi bạn vào phòng, do " + sharedBy
-                    + " gửi lại. Không xác minh được người viết từng tin."));
+            historyLabel.setTooltip(new Tooltip("Tin nhắn trước khi bạn vào phòng, do chính " + sharedBy + " gửi lại."));
             timeRow.getChildren().add(0, historyLabel);
         }
 

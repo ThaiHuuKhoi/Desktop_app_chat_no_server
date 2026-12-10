@@ -21,8 +21,8 @@ public interface ChatSessionListener {
     }
 
     /**
-     * Nhan lich su chat nhom do {@code fromPeerId} chia se (khi minh moi vao phong). Chi gom cac
-     * tin CHUA co; KHONG xac minh duoc nguoi viet tung tin - giao dien phai danh dau la lich su.
+     * Nhan cac tin nhom truoc do cua {@code fromPeerId} do chinh ho gui lai (khi minh moi vao phong).
+     * Chi gom cac tin CHUA co va moi tin deu co tac gia la {@code fromPeerId}.
      *
      * @param authorNames ten hien thi theo authorId (ke ca nguoi da roi phong).
      */
