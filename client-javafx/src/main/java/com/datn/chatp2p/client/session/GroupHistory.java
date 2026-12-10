@@ -85,6 +85,22 @@ final class GroupHistory {
                 && message.text().length() <= MAX_TEXT_CHARS;
     }
 
+    /**
+     * Chi lay tin do {@code authorId} viet. Moi nguoi chi gui lai tin cua chinh minh cho nguoi vao
+     * sau, khong ai chuyen tiep tin cua nguoi khac.
+     */
+    static List<HistoryMessage> writtenBy(List<HistoryMessage> history, String authorId) {
+        return history.stream().filter(m -> authorId.equals(m.authorId())).toList();
+    }
+
+    /**
+     * Tin lich su nhan tu {@code senderPeerId} chi hop le khi chinh nguoi gui la tac gia. Kenh P2P
+     * da xac thuc nguoi gui, nen tin nao qua duoc kiem tra nay la do tac gia gui truc tiep.
+     */
+    static boolean isFromAuthor(HistoryMessage message, String senderPeerId) {
+        return isAcceptable(message) && message.authorId().equals(senderPeerId);
+    }
+
     /** Chia lich su thanh cac goi vua 1 datagram; tin dai co the nam 1 minh 1 goi. */
     static List<List<HistoryMessage>> batches(List<HistoryMessage> history) {
         List<List<HistoryMessage>> result = new ArrayList<>();
