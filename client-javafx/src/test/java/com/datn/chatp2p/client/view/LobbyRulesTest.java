@@ -24,11 +24,13 @@ class LobbyRulesTest {
     @Test
     void validatesCreateDialog() {
         assertNull(LobbyRules.validateCreate("phong-a", false, "", ""), "Phong cong khai hop le");
-        assertNull(LobbyRules.validateCreate("phong-a", true, "123456", "123456"));
+        assertNull(LobbyRules.validateCreate("phong-a", true, "matkhau1", "matkhau1"));
         assertNotNull(LobbyRules.validateCreate("", false, "", ""));
         assertNotNull(LobbyRules.validateCreate("phong~a", false, "", ""), "Khong cho ky tu ngan cach ~");
-        assertTrue(LobbyRules.validateCreate("phong-a", true, "12345", "12345").contains("ít nhất 6"));
-        assertTrue(LobbyRules.validateCreate("phong-a", true, "123456", "123457").contains("không khớp"));
+        assertTrue(LobbyRules.validateCreate("phong-a", true, "matkh1", "matkh1").contains("ít nhất 8"));
+        assertNotNull(LobbyRules.validateCreate("phong-a", true, "12345678", "12345678"), "Toan so");
+        assertNotNull(LobbyRules.validateCreate("phong-a", true, "matkhauu", "matkhauu"), "Toan chu");
+        assertTrue(LobbyRules.validateCreate("phong-a", true, "matkhau1", "matkhau2").contains("không khớp"));
         assertNull(LobbyRules.validateCreate("phong-a", false, "abc", "xyz"),
                 "Khong dat mat khau thi bo qua o mat khau");
     }

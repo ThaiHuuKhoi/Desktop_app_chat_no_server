@@ -50,7 +50,7 @@ final class RoomDialogs {
 
         CheckBox usePassword = new CheckBox("Đặt mật khẩu cho phòng");
         PasswordField password = new PasswordField();
-        password.setPromptText("Mật khẩu (ít nhất " + LobbyRules.MIN_ROOM_PASSWORD_LENGTH + " ký tự)");
+        password.setPromptText("Mật khẩu (ít nhất " + LobbyRules.MIN_ROOM_PASSWORD_LENGTH + " ký tự, có chữ và số)");
         PasswordField confirm = new PasswordField();
         confirm.setPromptText("Nhập lại mật khẩu");
         VBox passwordBox = new VBox(6, password, confirm);

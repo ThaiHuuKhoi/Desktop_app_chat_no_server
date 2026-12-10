@@ -28,7 +28,13 @@ import java.util.Objects;
  */
 public final class RoomSecret {
 
-    static final int ITERATIONS = 120_000;
+    /**
+     * Muc OWASP Password Storage Cheat Sheet khuyen nghi cho PBKDF2-HMAC-SHA256. Truoc day 120.000 vong:
+     * ke chiem server co ten phong (salt) va the phong nen do mat khau ngoai tuyen duoc - them vong lam
+     * moi lan thu dat gap 5. Doi so vong la doi the phong: ban cu va ban moi khong vao chung phong co
+     * mat khau duoc.
+     */
+    static final int ITERATIONS = 600_000;
     private static final int KEY_BITS = 256;
     private static final int TAG_HEX_CHARS = 24;
 
@@ -43,7 +49,7 @@ public final class RoomSecret {
         Arrays.fill(master, (byte) 0);
     }
 
-    /** Ton ~0,1-0,3 s (PBKDF2) - goi ngoai JavaFX thread neu co the. */
+    /** Ton ~0,5-1,5 s (PBKDF2 600.000 vong) - goi ngoai JavaFX thread. */
     public static RoomSecret derive(String roomName, String password) {
         Objects.requireNonNull(roomName, "roomName");
         if (password == null || password.isEmpty()) {
