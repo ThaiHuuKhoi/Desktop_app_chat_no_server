@@ -521,9 +521,23 @@ public class RoomController implements ChatSessionListener {
         Platform.runLater(() -> {
             authorNames.forEach(displayNames::putIfAbsent);
             String sharedBy = displayNames.getOrDefault(fromPeerId, "Một người");
-            int added = transcriptManager.mergeGroupHistory(messages, sharedBy);
+            int added = transcriptManager.mergeGroupHistory(messages, sharedBy, false);
             if (added > 0) {
                 notice(NoticeKind.INFO, "Đã nhận " + added + " tin nhắn trước đó của " + sharedBy);
+                refreshRoomState();
+            }
+        });
+    }
+
+    @Override
+    public void onForwardedHistoryReceived(String fromPeerId, List<ChatMessage> messages, Map<String, String> authorNames) {
+        Platform.runLater(() -> {
+            authorNames.forEach(displayNames::putIfAbsent);
+            String sharedBy = displayNames.getOrDefault(fromPeerId, "Một người");
+            int added = transcriptManager.mergeGroupHistory(messages, sharedBy, true);
+            if (added > 0) {
+                notice(NoticeKind.INFO, "Đã nhận " + added + " tin nhắn của người đã rời phòng do " + sharedBy
+                        + " gửi hộ, chưa xác minh được người viết");
                 refreshRoomState();
             }
         });
@@ -1064,7 +1078,7 @@ public class RoomController implements ChatSessionListener {
             }
             ChatMessage message = new ChatMessage(item.id(), authorId, item.text(), item.timeSent(),
                     item.timeSent(), item.replyToId());
-            transcriptManager.addGroup(new UserMessage(message, UserMessage.SAVED_ON_DEVICE));
+            transcriptManager.addGroup(new UserMessage(message, UserMessage.SAVED_ON_DEVICE, item.unverified() && !item.mine()));
         }
         if (!saved.isEmpty()) {
             notice(NoticeKind.INFO, "Đã hiện lại " + saved.size() + " tin nhắn đã lưu trên máy từ lần trước.");
@@ -1089,7 +1103,7 @@ public class RoomController implements ChatSessionListener {
                 boolean mine = trustedSource && session.selfPeerId().equals(m.getAuthorId());
                 toSave.add(new LocalHistoryStore.SavedMessage(m.getId(), mine,
                         mine ? config.userName() : displayNames.getOrDefault(m.getAuthorId(), "Người lạ"),
-                        m.getText(), m.getTimeSent(), m.getReplyToId()));
+                        m.getText(), m.getTimeSent(), m.getReplyToId(), user.unverified() && !mine));
             }
         }
         if (!toSave.isEmpty()) {

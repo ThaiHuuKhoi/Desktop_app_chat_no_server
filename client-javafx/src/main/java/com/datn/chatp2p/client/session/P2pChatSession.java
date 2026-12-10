@@ -50,10 +50,10 @@ import java.util.logging.Logger;
  * ({@link #admittedPeers}) khi gui {@code ROOM_PROOF} hop le (xem {@link RoomSecret}). Truoc do
  * moi ban tin cua peer bi bo qua va giao dien khong thay peer. Phong cong khai thi nhan vao ngay.
  *
- * <p><b>Lich su cho nguoi moi</b>: khi xac thuc xong danh tinh 1 peer, gui cho peer do cac tin
- * chat NHOM do CHINH MINH viet ({@link GroupHistory}, toi da 200 tin, khong gom DM) qua
- * {@code MESSAGE_TRANSCRIPT}, chia goi + ACK/gui lai. Khong ai chuyen tiep tin cua nguoi khac; ben
- * nhan bo moi tin co tac gia khac nguoi gui. Tin cua nguoi da roi phong vi vay khong con duoc chia se.
+ * <p><b>Lich su cho nguoi moi</b>: khi xac thuc xong danh tinh 1 peer, gui cho peer do lich su chat
+ * NHOM ({@link GroupHistory}, toi da 200 tin, khong gom DM) qua {@code MESSAGE_TRANSCRIPT}, chia goi +
+ * ACK/gui lai. Tin cua nguoi dang trong phong chi do chinh ho gui, nen ben nhan tin duoc nguoi viet.
+ * Tin cua nguoi da roi phong thi ai con giu deu gui ho; ben nhan danh dau la chua xac minh.
  */
 public final class P2pChatSession implements ChatSession {
     private static final Logger LOG = Logger.getLogger(P2pChatSession.class.getName());
@@ -879,11 +879,12 @@ public final class P2pChatSession implements ChatSession {
         if (!historySentTo.add(peerId)) {
             return;
         }
-        List<HistoryMessage> snapshot = GroupHistory.writtenBy(history.snapshot(), selfPeerId);
+        List<HistoryMessage> snapshot = GroupHistory.toShare(history.snapshot(), selfPeerId, peerId,
+                roomSession::isInRoom);
         List<List<HistoryMessage>> batches = GroupHistory.batches(snapshot);
         LOG.info(() -> snapshot.isEmpty()
-                ? "Chua co tin nhom nao cua minh - khong co gi de gui cho " + who(peerId)
-                : "Gui lai tin cua minh cho " + who(peerId) + ": " + snapshot.size() + " tin trong " + batches.size() + " goi");
+                ? "Lich su nhom rong - khong co gi de gui cho " + who(peerId)
+                : "Gui lich su cho " + who(peerId) + ": " + snapshot.size() + " tin trong " + batches.size() + " goi");
         for (List<HistoryMessage> batch : batches) {
             MessageTranscriptPayload payload = new MessageTranscriptPayload(UUID.randomUUID().toString(), batch);
             try {
@@ -918,40 +919,58 @@ public final class P2pChatSession implements ChatSession {
         }
         long now = System.currentTimeMillis();
         List<ChatMessage> added = new ArrayList<>();
+        List<ChatMessage> forwardedAdded = new ArrayList<>();
         Map<String, String> authorNames = new HashMap<>();
         for (HistoryMessage incoming : payload.messages()) {
             // Moi peer chi duoc chia se toi da MAX_MESSAGES tin moi ket noi (chong spam lich su gia).
             if (historyAcceptedFrom.getOrDefault(peerId, 0) >= GroupHistory.MAX_MESSAGES) {
                 break;
             }
-            // Chi nhan tin do chinh nguoi gui viet: khong ai gan duoc tin cho nguoi khac, ke ca cho minh.
-            if (!GroupHistory.isFromAuthor(incoming, peerId)) {
+            GroupHistory.Origin origin = GroupHistory.classify(incoming, peerId, selfPeerId, roomSession::isInRoom);
+            if (origin == GroupHistory.Origin.REJECTED) {
                 continue;
             }
             HistoryMessage normalized = new HistoryMessage(incoming.id(), incoming.authorId(),
                     incoming.authorName(), incoming.text(), Math.min(incoming.timeSent(), now));
-            if (history.add(normalized)) {
+            boolean accepted = origin == GroupHistory.Origin.FROM_AUTHOR
+                    ? history.add(normalized) || history.confirmByAuthor(normalized)
+                    : history.addForwarded(normalized);
+            if (accepted) {
                 historyAcceptedFrom.merge(peerId, 1, Integer::sum);
-                added.add(new ChatMessage(normalized.id(), normalized.authorId(), normalized.text(),
-                        normalized.timeSent(), now));
+                (origin == GroupHistory.Origin.FROM_AUTHOR ? added : forwardedAdded).add(
+                        new ChatMessage(normalized.id(), normalized.authorId(), normalized.text(),
+                                normalized.timeSent(), now));
                 if (normalized.authorName() != null && !normalized.authorName().isBlank()) {
                     authorNames.putIfAbsent(normalized.authorId(), normalized.authorName());
                 }
             }
         }
         int total = payload.messages().size();
+        int accepted = added.size() + forwardedAdded.size();
         LOG.info(() -> "Nhan goi lich su tu " + who(peerId) + ": " + total + " tin, " + added.size()
-                + " tin moi" + (added.size() < total ? " (" + (total - added.size()) + " da co/khong hop le)" : ""));
+                + " tin cua chinh ho, " + forwardedAdded.size() + " tin gui ho"
+                + (accepted < total ? " (" + (total - accepted) + " da co/khong hop le)" : ""));
         if (SecretLogging.enabled()) {
-            for (ChatMessage message : added) {
+            for (ChatMessage message : concat(added, forwardedAdded)) {
                 LOG.info(() -> "  lich su: [" + authorNames.getOrDefault(message.getAuthorId(), shortId(message.getAuthorId()))
                         + "] " + SecretLogging.text(message.getText()));
             }
         }
         ChatSessionListener currentListener = listener;
-        if (!added.isEmpty() && currentListener != null && !left) {
-            currentListener.onHistoryReceived(peerId, added, authorNames);
+        if (currentListener != null && !left) {
+            if (!added.isEmpty()) {
+                currentListener.onHistoryReceived(peerId, added, authorNames);
+            }
+            if (!forwardedAdded.isEmpty()) {
+                currentListener.onForwardedHistoryReceived(peerId, forwardedAdded, authorNames);
+            }
         }
+    }
+
+    private static <T> List<T> concat(List<T> first, List<T> second) {
+        List<T> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
     }
 
     // ------------------------------------------------------------ danh tinh

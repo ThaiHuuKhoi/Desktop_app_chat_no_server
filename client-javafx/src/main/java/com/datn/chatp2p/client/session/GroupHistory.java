@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Lich su chat NHOM cua phien (khong gom tin nhan rieng), dung de gui cho peer moi vao phong
@@ -26,6 +27,8 @@ final class GroupHistory {
 
     private final List<HistoryMessage> messages = new ArrayList<>();
     private final Set<String> ids = new HashSet<>();
+    /** Id cac tin do nguoi khac gui ho (tac gia da roi phong), chua xac minh duoc nguoi viet. */
+    private final Set<String> forwarded = new HashSet<>();
 
     /** @return {@code true} neu la tin moi (chua co id nay) va da duoc them. */
     synchronized boolean add(HistoryMessage message) {
@@ -38,9 +41,46 @@ final class GroupHistory {
         }
         messages.add(index, message);
         while (messages.size() > MAX_MESSAGES) {
-            ids.remove(messages.remove(0).id());
+            String dropped = messages.remove(0).id();
+            ids.remove(dropped);
+            forwarded.remove(dropped);
         }
         return true;
+    }
+
+    /** Them tin do nguoi khac gui ho, danh dau chua xac minh. */
+    synchronized boolean addForwarded(HistoryMessage message) {
+        if (!add(message)) {
+            return false;
+        }
+        forwarded.add(message.id());
+        return true;
+    }
+
+    /**
+     * Tac gia tu gui tin ma minh dang giu ban gui ho: thay bang ban cua tac gia va bo dau chua xac minh.
+     * Chi khi cung id va cung tac gia.
+     *
+     * @return {@code true} neu da thay.
+     */
+    synchronized boolean confirmByAuthor(HistoryMessage message) {
+        if (!isAcceptable(message) || !forwarded.contains(message.id())) {
+            return false;
+        }
+        for (int i = 0; i < messages.size(); i++) {
+            HistoryMessage old = messages.get(i);
+            if (old.id().equals(message.id()) && old.authorId().equals(message.authorId())) {
+                messages.set(i, new HistoryMessage(old.id(), old.authorId(), message.authorName(),
+                        message.text(), old.timeSent()));
+                forwarded.remove(message.id());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    synchronized boolean isForwarded(String id) {
+        return forwarded.contains(id);
     }
 
     /**
@@ -86,19 +126,37 @@ final class GroupHistory {
     }
 
     /**
-     * Chi lay tin do {@code authorId} viet. Moi nguoi chi gui lai tin cua chinh minh cho nguoi vao
-     * sau, khong ai chuyen tiep tin cua nguoi khac.
+     * Chon tin gui cho {@code recipientId}: tin cua chinh minh, va tin cua nguoi khong con trong phong
+     * (gui ho, ben nhan se danh dau chua xac minh). Tin cua nguoi dang trong phong thi de chinh ho gui;
+     * tin cua nguoi nhan thi khong gui lai.
      */
-    static List<HistoryMessage> writtenBy(List<HistoryMessage> history, String authorId) {
-        return history.stream().filter(m -> authorId.equals(m.authorId())).toList();
+    static List<HistoryMessage> toShare(List<HistoryMessage> history, String selfId, String recipientId,
+                                        Predicate<String> inRoom) {
+        return history.stream()
+                .filter(m -> !m.authorId().equals(recipientId))
+                .filter(m -> m.authorId().equals(selfId) || !inRoom.test(m.authorId()))
+                .toList();
     }
 
+    /** Cach ben nhan xu ly 1 tin lich su. */
+    enum Origin { FROM_AUTHOR, FORWARDED, REJECTED }
+
     /**
-     * Tin lich su nhan tu {@code senderPeerId} chi hop le khi chinh nguoi gui la tac gia. Kenh P2P
-     * da xac thuc nguoi gui, nen tin nao qua duoc kiem tra nay la do tac gia gui truc tiep.
+     * Tin do chinh nguoi gui viet thi tin duoc, vi kenh P2P da xac thuc nguoi gui. Tin gui ho chi nhan
+     * khi tac gia khong con trong phong va khong phai chinh minh; khong ai gan duoc tin cho minh hay
+     * cho nguoi dang co mat, vi nguoi do tu gui tin cua ho.
      */
-    static boolean isFromAuthor(HistoryMessage message, String senderPeerId) {
-        return isAcceptable(message) && message.authorId().equals(senderPeerId);
+    static Origin classify(HistoryMessage message, String senderPeerId, String selfId, Predicate<String> inRoom) {
+        if (!isAcceptable(message)) {
+            return Origin.REJECTED;
+        }
+        if (message.authorId().equals(senderPeerId)) {
+            return Origin.FROM_AUTHOR;
+        }
+        if (message.authorId().equals(selfId) || inRoom.test(message.authorId())) {
+            return Origin.REJECTED;
+        }
+        return Origin.FORWARDED;
     }
 
     /** Chia lich su thanh cac goi vua 1 datagram; tin dai co the nam 1 minh 1 goi. */

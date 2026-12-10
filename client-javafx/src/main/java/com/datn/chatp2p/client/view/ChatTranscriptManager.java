@@ -72,7 +72,7 @@ final class ChatTranscriptManager {
             for (int i = 0; i < list.size(); i++) {
                 if (list.get(i) instanceof TranscriptEntry.UserMessage user && user.message().getId().equals(updated.getId())
                         && user.message().getAuthorId().equals(updated.getAuthorId())) {
-                    list.set(i, new TranscriptEntry.UserMessage(updated, user.sharedBy()));
+                    list.set(i, new TranscriptEntry.UserMessage(updated, user.sharedBy(), user.unverified()));
                 }
             }
         }
@@ -120,11 +120,12 @@ final class ChatTranscriptManager {
     }
 
     /**
-     * Chen lich su vao khung nhom theo thoi gian, bo qua tin da co (cung id).
+     * Chen lich su vao khung nhom theo thoi gian, bo qua tin da co (cung id). Tin cua chinh tac gia
+     * ({@code unverified == false}) thay ban gui ho dang hien, neu cung id va cung tac gia.
      *
-     * @return so tin thuc su duoc them.
+     * @return so tin thuc su duoc them hoac thay.
      */
-    int mergeGroupHistory(java.util.List<ChatMessage> messages, String sharedBy) {
+    int mergeGroupHistory(java.util.List<ChatMessage> messages, String sharedBy, boolean unverified) {
         java.util.Set<String> existing = new java.util.HashSet<>();
         for (TranscriptEntry entry : groupTranscript) {
             if (entry instanceof TranscriptEntry.UserMessage user) {
@@ -135,6 +136,9 @@ final class ChatTranscriptManager {
         for (ChatMessage message : messages.stream()
                 .sorted(java.util.Comparator.comparingLong(ChatMessage::getTimeSent)).toList()) {
             if (!existing.add(message.getId())) {
+                if (!unverified && confirmForwarded(message, sharedBy)) {
+                    added++;
+                }
                 continue;
             }
             int index = groupTranscript.size();
@@ -145,10 +149,22 @@ final class ChatTranscriptManager {
                     break;
                 }
             }
-            groupTranscript.add(index, new TranscriptEntry.UserMessage(message, sharedBy));
+            groupTranscript.add(index, new TranscriptEntry.UserMessage(message, sharedBy, unverified));
             added++;
         }
         return added;
+    }
+
+    private boolean confirmForwarded(ChatMessage message, String sharedBy) {
+        for (int i = 0; i < groupTranscript.size(); i++) {
+            if (groupTranscript.get(i) instanceof TranscriptEntry.UserMessage user && user.unverified()
+                    && user.message().getId().equals(message.getId())
+                    && user.message().getAuthorId().equals(message.getAuthorId())) {
+                groupTranscript.set(i, new TranscriptEntry.UserMessage(message, sharedBy, false));
+                return true;
+            }
+        }
+        return false;
     }
 
     boolean hasGroupUserMessages() {

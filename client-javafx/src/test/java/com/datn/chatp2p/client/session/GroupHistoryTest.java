@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -65,24 +66,51 @@ class GroupHistoryTest {
     }
 
     @Test
-    void sendsOnlyOwnMessages() {
+    void sharesOwnMessagesAndForwardsOnlyThoseOfDepartedMembers() {
         List<HistoryMessage> all = List.of(
-                new HistoryMessage("1", "alice", "Alice", "cua Alice", 10),
-                new HistoryMessage("2", "bob", "Bob", "cua Bob", 20),
-                new HistoryMessage("3", "alice", "Alice", "cua Alice nua", 30));
+                new HistoryMessage("1", "an", "An", "cua An", 10),
+                new HistoryMessage("2", "binh", "Binh", "cua Binh da roi phong", 20),
+                new HistoryMessage("3", "chi", "Chi", "cua Chi con trong phong", 30),
+                new HistoryMessage("4", "dung", "Dung", "cua chinh nguoi nhan", 40));
+        Set<String> inRoom = Set.of("an", "chi", "dung");
 
-        assertEquals(List.of("1", "3"),
-                GroupHistory.writtenBy(all, "alice").stream().map(HistoryMessage::id).toList(),
-                "Alice chi gui lai tin cua Alice, khong chuyen tiep tin cua Bob");
+        assertEquals(List.of("1", "2"),
+                GroupHistory.toShare(all, "an", "dung", inRoom::contains).stream().map(HistoryMessage::id).toList(),
+                "An gui tin cua An va gui ho tin cua Binh; tin cua Chi de Chi tu gui, tin cua Dung khong gui lai");
     }
 
     @Test
-    void acceptsOnlyMessagesWrittenBySender() {
-        assertTrue(GroupHistory.isFromAuthor(new HistoryMessage("1", "alice", "Alice", "hi", 10), "alice"));
-        assertFalse(GroupHistory.isFromAuthor(new HistoryMessage("2", "bob", "Bob", "gia", 10), "alice"),
-                "Alice khong duoc gan tin cho Bob");
-        assertFalse(GroupHistory.isFromAuthor(new HistoryMessage("3", "me", "Toi", "gia", 10), "alice"),
-                "Alice khong duoc gan tin cho nguoi nhan");
-        assertFalse(GroupHistory.isFromAuthor(new HistoryMessage("4", null, "?", "x", 10), "alice"));
+    void classifiesIncomingHistory() {
+        Set<String> inRoom = Set.of("an", "chi");
+        assertEquals(GroupHistory.Origin.FROM_AUTHOR, GroupHistory.classify(
+                new HistoryMessage("1", "an", "An", "hi", 10), "an", "dung", inRoom::contains));
+        assertEquals(GroupHistory.Origin.FORWARDED, GroupHistory.classify(
+                new HistoryMessage("2", "binh", "Binh", "x", 10), "an", "dung", inRoom::contains),
+                "Binh da roi phong: nhan nhung chua xac minh");
+        assertEquals(GroupHistory.Origin.REJECTED, GroupHistory.classify(
+                new HistoryMessage("3", "chi", "Chi", "gia", 10), "an", "dung", inRoom::contains),
+                "Chi dang trong phong: chi Chi duoc gui tin cua Chi");
+        assertEquals(GroupHistory.Origin.REJECTED, GroupHistory.classify(
+                new HistoryMessage("4", "dung", "Dung", "gia", 10), "an", "dung", inRoom::contains),
+                "Khong ai gan duoc tin cho nguoi nhan");
+        assertEquals(GroupHistory.Origin.REJECTED, GroupHistory.classify(
+                new HistoryMessage("5", null, "?", "x", 10), "an", "dung", inRoom::contains));
+    }
+
+    @Test
+    void authorCopyReplacesForwardedCopy() {
+        GroupHistory history = new GroupHistory();
+        assertTrue(history.addForwarded(new HistoryMessage("1", "binh", "Binh", "ban da bi sua", 10)));
+        assertTrue(history.isForwarded("1"));
+        assertFalse(history.addForwarded(new HistoryMessage("1", "binh", "Binh", "ban khac", 10)),
+                "Ban gui ho thu hai cung id bi bo");
+
+        assertFalse(history.confirmByAuthor(new HistoryMessage("1", "an", "An", "gia", 10)),
+                "Khac tac gia thi khong thay");
+        assertTrue(history.confirmByAuthor(new HistoryMessage("1", "binh", "Binh", "ban goc", 10)));
+        assertFalse(history.isForwarded("1"));
+        assertEquals("ban goc", history.snapshot().get(0).text());
+        assertFalse(history.confirmByAuthor(new HistoryMessage("1", "binh", "Binh", "lan nua", 10)),
+                "Da xac minh roi thi khong thay nua");
     }
 }

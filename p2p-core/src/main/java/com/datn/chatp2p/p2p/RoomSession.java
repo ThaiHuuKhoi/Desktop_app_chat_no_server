@@ -345,6 +345,14 @@ public final class RoomSession {
         connection.send(type, namespace, payload);
     }
 
+    /**
+     * {@code true} neu {@code peerId} dang o trong phong: server da bao qua PEER_LIST / PEER_JOINED va
+     * chua bao PEER_LEFT, hoac dang co ket noi P2P voi minh.
+     */
+    public boolean isInRoom(String peerId) {
+        return peerId != null && (announcedPeers.containsKey(peerId) || peers.containsKey(peerId));
+    }
+
     /** Danh sach peerId da ket noi xong (khong bao gom cac phien ICE dang cho). */
     public Collection<String> getPeerIds() {
         return List.copyOf(peers.keySet());

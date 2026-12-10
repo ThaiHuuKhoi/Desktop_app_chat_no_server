@@ -11,10 +11,14 @@ import com.datn.chatp2p.common.model.ChatMessage;
 sealed interface TranscriptEntry {
 
     /**
-     * @param sharedBy null voi tin nhan truc tiep; ten nguoi chia se neu tin den tu lich su
-     *                 (khong xac minh duoc nguoi viet - giao dien danh dau rieng).
+     * @param sharedBy   null voi tin nhan truc tiep; ten nguoi gui lai neu tin den tu lich su
+     * @param unverified tin do nguoi khac gui ho (tac gia da roi phong), khong xac minh duoc nguoi viet
      */
-    record UserMessage(ChatMessage message, String sharedBy) implements TranscriptEntry {
+    record UserMessage(ChatMessage message, String sharedBy, boolean unverified) implements TranscriptEntry {
+
+        UserMessage(ChatMessage message, String sharedBy) {
+            this(message, sharedBy, false);
+        }
 
         /** {@code sharedBy} dac biet: tin nap tu lich su luu tren may (khong phai ai chia se). */
         static final String SAVED_ON_DEVICE = "\u0000saved-on-device";
