@@ -7,8 +7,8 @@ import java.util.List;
  * vao phong (conversation backfilling). Lich su dai duoc chia nhieu goi de vua 1 datagram UDP;
  * moi goi duoc xac nhan bang {@code MESSAGE_ACK(batchId)} va gui lai neu mat.
  *
- * <p>Khong bao gio chua tin nhan rieng (DM). Moi nguoi chi gui lai tin do chinh minh viet; ben
- * nhan bo moi tin co {@code authorId} khac nguoi gui goi nay.
+ * <p>Khong bao gio chua tin nhan rieng (DM). Tin cua nguoi dang trong phong chi do chinh ho gui;
+ * tin cua nguoi da roi phong duoc gui ho va ben nhan danh dau la chua xac minh.
  */
 public record MessageTranscriptPayload(String batchId, List<HistoryMessage> messages) {
 

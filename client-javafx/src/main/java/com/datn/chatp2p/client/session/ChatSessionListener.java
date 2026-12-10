@@ -22,12 +22,21 @@ public interface ChatSessionListener {
 
     /**
      * Nhan cac tin nhom truoc do cua {@code fromPeerId} do chinh ho gui lai (khi minh moi vao phong).
-     * Chi gom cac tin CHUA co va moi tin deu co tac gia la {@code fromPeerId}.
+     * Chi gom cac tin CHUA co (hoac dang giu ban gui ho) va moi tin deu co tac gia la {@code fromPeerId}.
      *
      * @param authorNames ten hien thi theo authorId (ke ca nguoi da roi phong).
      */
     default void onHistoryReceived(String fromPeerId, java.util.List<ChatMessage> messages,
                                    java.util.Map<String, String> authorNames) {
+    }
+
+    /**
+     * Nhan tin nhom truoc do cua nguoi da roi phong, do {@code fromPeerId} gui ho. KHONG xac minh duoc
+     * nguoi viet - giao dien phai danh dau la chua xac minh. Neu sau nay chinh tac gia gui lai tin cung
+     * id, tin do den qua {@link #onHistoryReceived} va thay ban gui ho.
+     */
+    default void onForwardedHistoryReceived(String fromPeerId, java.util.List<ChatMessage> messages,
+                                            java.util.Map<String, String> authorNames) {
     }
 
     /**

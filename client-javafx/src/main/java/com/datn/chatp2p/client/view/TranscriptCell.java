@@ -95,7 +95,8 @@ class TranscriptCell extends ListCell<TranscriptEntry> {
         if (entry instanceof SystemNotice notice) {
             setGraphic(noticeRow(notice));
         } else if (entry instanceof UserMessage message) {
-            setGraphic(messageRow(message.message(), isContinuation(message.message()), message.sharedBy()));
+            setGraphic(messageRow(message.message(), isContinuation(message.message()), message.sharedBy(),
+                    message.unverified()));
         } else if (entry instanceof FileTransfer file) {
             setGraphic(fileRow(file.status()));
         }
@@ -268,7 +269,7 @@ class TranscriptCell extends ListCell<TranscriptEntry> {
         return row;
     }
 
-    private Node messageRow(ChatMessage message, boolean continuation, String sharedBy) {
+    private Node messageRow(ChatMessage message, boolean continuation, String sharedBy, boolean unverified) {
         boolean mine = selfPeerId.equals(message.getAuthorId());
 
         boolean deleted = messageContext.isDeleted(message);
@@ -331,10 +332,20 @@ class TranscriptCell extends ListCell<TranscriptEntry> {
         HBox timeRow = new HBox(6, timeLabel);
         timeRow.setAlignment(Pos.CENTER_RIGHT);
         if (UserMessage.SAVED_ON_DEVICE.equals(sharedBy)) {
-            Label savedLabel = new Label("đã lưu trên máy", new FontIcon(Feather.HARD_DRIVE));
+            Label savedLabel = new Label(unverified ? "đã lưu trên máy · chưa xác minh" : "đã lưu trên máy",
+                    new FontIcon(unverified ? Feather.ALERT_TRIANGLE : Feather.HARD_DRIVE));
             savedLabel.getStyleClass().add("message-history");
-            savedLabel.setTooltip(new Tooltip("Tin nhắn từ lần vào phòng trước, lưu (mã hoá) trên máy bạn"));
+            savedLabel.setTooltip(new Tooltip(unverified
+                    ? "Tin nhắn từ lần vào phòng trước, lưu (mã hoá) trên máy bạn. Lúc nhận là tin gửi hộ"
+                            + " của người đã rời phòng, không xác minh được người viết."
+                    : "Tin nhắn từ lần vào phòng trước, lưu (mã hoá) trên máy bạn"));
             timeRow.getChildren().add(0, savedLabel);
+        } else if (sharedBy != null && unverified) {
+            Label forwardedLabel = new Label("chưa xác minh · " + sharedBy + " gửi hộ", new FontIcon(Feather.ALERT_TRIANGLE));
+            forwardedLabel.getStyleClass().add("message-history");
+            forwardedLabel.setTooltip(new Tooltip("Tin nhắn của người đã rời phòng, do " + sharedBy
+                    + " gửi hộ. Không xác minh được người viết hay nội dung có bị sửa không."));
+            timeRow.getChildren().add(0, forwardedLabel);
         } else if (sharedBy != null) {
             Label historyLabel = new Label("tin trước khi bạn vào", new FontIcon(Feather.CLOCK));
             historyLabel.getStyleClass().add("message-history");

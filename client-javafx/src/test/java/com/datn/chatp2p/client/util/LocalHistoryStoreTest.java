@@ -131,4 +131,18 @@ class LocalHistoryStoreTest {
         assertEquals(2, store.deleteAll());
         assertTrue(store.load("a").isEmpty());
     }
+
+    @Test
+    void forwardedMessageKeepsUnverifiedMarkAfterSaving() {
+        LocalHistoryStore store = new LocalHistoryStore(dir, REVERSE);
+        List<LocalHistoryStore.SavedMessage> messages = List.of(
+                new LocalHistoryStore.SavedMessage("m1", false, "Binh", "tin gui ho", 1, null, true),
+                new LocalHistoryStore.SavedMessage("m2", false, "An", "tin cua An", 2, null));
+
+        store.save("phong", messages);
+
+        List<LocalHistoryStore.SavedMessage> loaded = store.load("phong");
+        assertTrue(loaded.get(0).unverified(), "Tin gui ho van mang dau chua xac minh khi nap lai");
+        assertFalse(loaded.get(1).unverified());
+    }
 }

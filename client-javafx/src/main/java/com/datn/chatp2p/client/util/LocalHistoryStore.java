@@ -37,8 +37,18 @@ import java.util.stream.Stream;
  */
 public final class LocalHistoryStore {
 
-    /** 1 tin da luu. */
-    public record SavedMessage(String id, boolean mine, String authorName, String text, long timeSent, String replyToId) {
+    /**
+     * 1 tin da luu.
+     *
+     * @param unverified tin do nguoi khac gui ho, chua xac minh duoc nguoi viet; file cu khong co truong
+     *                   nay thi doc ra {@code false}
+     */
+    public record SavedMessage(String id, boolean mine, String authorName, String text, long timeSent, String replyToId,
+                               boolean unverified) {
+
+        public SavedMessage(String id, boolean mine, String authorName, String text, long timeSent, String replyToId) {
+            this(id, mine, authorName, text, timeSent, replyToId, false);
+        }
     }
 
     /**
