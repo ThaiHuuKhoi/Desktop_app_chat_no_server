@@ -58,7 +58,12 @@ public final class RoomSession {
     private final String selfUserName;
     private final SignalingClient signalingClient;
     private final List<TransportAddress> stunServers;
-    private final List<TurnServerConfig> turnServers;
+    /**
+     * TURN dung cho moi ICE agent tao tu nay ve. Neu nguoi goi truyen cau hinh co dinh (test) thi giu nguyen;
+     * neu khong, lay tai khoan tam thoi server gui kem PEER_LIST / PEER_JOINED (xem {@link #adoptTurn}).
+     */
+    private volatile List<TurnServerConfig> turnServers;
+    private final boolean fixedTurn;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final Map<String, PeerConnection> peers = new ConcurrentHashMap<>();
@@ -163,6 +168,7 @@ public final class RoomSession {
         this.signalingClient = signalingClient;
         this.stunServers = stunServers;
         this.turnServers = turnServers;
+        this.fixedTurn = !turnServers.isEmpty();
 
         signalingClient.onPeerList(this::handlePeerList);
         signalingClient.onPeerJoined(this::handlePeerJoinedNotice);
@@ -377,7 +383,36 @@ public final class RoomSession {
                 : establisher.getStats().map(com.datn.chatp2p.p2p.ice.IceConnectionStats::usingRelay);
     }
 
+    /**
+     * Nhan tai khoan TURN server cap cho minh trong PEER_LIST / PEER_JOINED. Phai goi TRUOC khi tao ICE agent
+     * trong cung ban tin, de agent dung tai khoan moi nhat (tai khoan cu co the da qua han 30 phut). Agent da tao
+     * khong bi anh huong: coturn chi kiem tra han luc mo phien relay.
+     */
+    private void adoptTurn(SignalMessage.TurnCredentials turn) {
+        if (fixedTurn || turn == null || turn.getHost() == null || turn.getHost().isBlank()
+                || turn.getUsername() == null || turn.getPassword() == null || turn.getPort() <= 0
+                || turn.getPort() > 65535) {
+            return;
+        }
+        try {
+            turnServers = List.of(new TurnServerConfig(
+                    new TransportAddress(turn.getHost(), turn.getPort(), org.ice4j.Transport.UDP),
+                    turn.getUsername(), turn.getPassword()));
+            LOG.info(() -> "Nhan tai khoan TURN tam thoi tu server: " + turn.getHost() + ":" + turn.getPort()
+                    + ", het han sau " + turn.getTtlSeconds() / 60 + " phut, mat khau="
+                    + com.datn.chatp2p.common.log.SecretLogging.reveal(turn.getPassword()));
+        } catch (RuntimeException e) {
+            LOG.warning(() -> "Bo qua tai khoan TURN khong hop le tu server: " + e.getMessage());
+        }
+    }
+
+    /** TURN hien dang dung cho ICE agent moi (cho test). */
+    List<TurnServerConfig> currentTurnServers() {
+        return turnServers;
+    }
+
     private void handlePeerList(SignalMessage message) {
+        adoptTurn(message.getTurn());
         for (SignalMessage.PeerInfo info : message.getPeers()) {
             if (info.getPeerId() != null) {
                 announcedPeers.put(info.getPeerId(), info);
@@ -403,6 +438,8 @@ public final class RoomSession {
         // Chi la thong bao "co peer moi vao sau minh" - HO se tu gui OFFER (ho thay
         // minh qua PEER_LIST cua chinh ho), minh chi ghi nho ten hien thi de gan
         // vao PeerConnection luc handleOffer/onIceConnected, KHONG tu goi offer o day.
+        // Kem tai khoan TURN moi cho minh: OFFER cua nguoi moi toi ngay sau, agent tao luc do se dung no.
+        adoptTurn(message.getTurn());
         pendingUserNames.put(message.getFromPeerId(), message.getUserName());
         if (message.getFromPeerId() != null) {
             announcedPeers.put(message.getFromPeerId(), new SignalMessage.PeerInfo(message.getFromPeerId(),

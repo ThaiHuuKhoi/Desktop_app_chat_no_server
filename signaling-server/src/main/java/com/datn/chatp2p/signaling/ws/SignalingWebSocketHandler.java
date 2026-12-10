@@ -22,6 +22,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.datn.chatp2p.signaling.limit.RequestRateLimiter;
+import com.datn.chatp2p.signaling.turn.TurnCredentialService;
 import jakarta.annotation.PreDestroy;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.SessionLimitExceededException;
@@ -220,6 +221,31 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
     }
 
     /** Client nay da gui {@code protocolVersion} du moi trong JOIN - hieu {@code authenticated}/{@code identityKey}. */
+    /**
+     * Cap tai khoan TURN cho nguoi DA VAO PHONG, gui kem PEER_LIST / PEER_JOINED (de xuat cua GVHD: chi cap cho
+     * ket noi dang o trong phong, ke ca khach). Toi da {@value #TURN_ISSUES_PER_MINUTE} lan/phut moi IP de 1 may
+     * vao/ra phong lien tuc cung khong gom duoc nhieu tai khoan; qua muc thi chi bo truong turn, khong chan JOIN.
+     */
+    static final int TURN_ISSUES_PER_MINUTE = 60;
+    private final RequestRateLimiter turnIssueLimiter = new RequestRateLimiter(TURN_ISSUES_PER_MINUTE, 60_000);
+    private volatile TurnCredentialService turnCredentialService;
+
+    @Autowired(required = false)
+    public void setTurnCredentialService(TurnCredentialService turnCredentialService) {
+        this.turnCredentialService = turnCredentialService;
+    }
+
+    /** Tai khoan TURN cho nguoi nhan {@code session}, hoac null (server khong cau hinh TURN / qua muc / client rat cu). */
+    SignalMessage.TurnCredentials turnFor(WebSocketSession session) {
+        TurnCredentialService service = turnCredentialService;
+        if (service == null || !supportsAccountInfo(session) || !turnIssueLimiter.tryAcquire(clientKey(session))) {
+            return null;
+        }
+        return service.issue()
+                .map(c -> new SignalMessage.TurnCredentials(c.host(), c.port(), c.username(), c.password(), c.ttlSeconds()))
+                .orElse(null);
+    }
+
     private static boolean supportsAccountInfo(WebSocketSession session) {
         return Boolean.TRUE.equals(session.getAttributes().get(ACCOUNT_INFO_ATTR));
     }
@@ -366,7 +392,9 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
 
         List<PeerSession> existingPeers = joined.existingPeers();
 
-        send(session, peerListMessage(self.getRoomId(), existingPeers, accountInfo));
+        SignalMessage peerList = peerListMessage(self.getRoomId(), existingPeers, accountInfo);
+        peerList.setTurn(turnFor(session));
+        send(session, peerList);
 
         PeerSession replaced = joined.replacedSession();
         if (replaced != null) {
@@ -386,7 +414,11 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
         // Client moi: kem tai khoan/khach + khoa da dang ky. Client cu: ban tin y nhu truoc (khong truong moi).
         for (PeerSession peer : roomRegistry.peersInRoom(self.getRoomId())) {
             if (!peer.getPeerId().equals(self.getPeerId())) {
-                send(peer.getWebSocketSession(), peerJoinedMessage(self, supportsAccountInfo(peer.getWebSocketSession())));
+                // Moi nguoi nhan 1 tai khoan TURN moi, rieng cho ho: nguoi da ngoi trong phong lau hon han
+                // tai khoan van tao duoc cong relay khi ket noi ICE toi nguoi vua vao.
+                SignalMessage joinedNotice = peerJoinedMessage(self, supportsAccountInfo(peer.getWebSocketSession()));
+                joinedNotice.setTurn(turnFor(peer.getWebSocketSession()));
+                send(peer.getWebSocketSession(), joinedNotice);
             }
         }
 
