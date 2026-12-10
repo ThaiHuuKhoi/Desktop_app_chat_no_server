@@ -162,9 +162,10 @@ public final class P2pChatSession implements ChatSession {
                 + (config.authToken() != null && !config.authToken().isBlank()
                         ? ", token=" + SecretLogging.reveal(config.authToken()) : ""));
         // TURN: uu tien cau hinh cuc bo (client.properties / bien moi truong - tien khi test); khong co thi
-        // xin tai khoan TAM THOI tu server (GET /turn-credentials) - nguoi dung khong phai cau hinh gi.
+        // xin tai khoan TAM THOI tu server (GET /turn-credentials, can token dang nhap) - nguoi dung khong
+        // phai cau hinh gi.
         List<TurnServerConfig> turnServers = TURN_SERVERS.isEmpty()
-                ? new AuthClient().turnServers(config.serverUri())
+                ? new AuthClient().turnServers(config.serverUri(), config.authToken())
                 : TURN_SERVERS;
         LOG.info(() -> "TURN: " + (!TURN_SERVERS.isEmpty() ? "dung cau hinh cuc bo (" + TURN_SERVERS.size() + " server)"
                 : turnServers.isEmpty() ? "khong co (chi ket noi truc tiep)"

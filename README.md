@@ -98,8 +98,9 @@ Log cua client: `~/.chat-p2p-java/logs/client-0.log` (xoay vong 5 file x 5 MB).
 ### Cau hinh TURN
 
 **Nguoi dung khong can cau hinh gi.** Khi vao phong, client goi
-`GET <server>/turn-credentials` (qua https) va nhan 1 tai khoan TURN **tam thoi**
-(het han sau 6 gio), theo co che "TURN REST API" cua coturn.
+`GET <server>/turn-credentials` (qua https, kem token dang nhap) va nhan 1 tai khoan TURN **tam thoi**
+(het han sau 30 phut), theo co che "TURN REST API" cua coturn. Chua dang nhap thi server khong cap,
+client chi thu ket noi truc tiep.
 
 Phia server (VPS), coturn va signaling server dung chung 1 khoa bi mat:
 
@@ -114,7 +115,7 @@ static-auth-secret=<khoa-bi-mat>
 CHAT_P2P_TURN_SECRET=<khoa-bi-mat>   # giong static-auth-secret
 CHAT_P2P_TURN_HOST=165.101.47.83
 CHAT_P2P_TURN_PORT=3478              # mac dinh 3478
-CHAT_P2P_TURN_TTL_SECONDS=21600      # mac dinh 6 gio
+CHAT_P2P_TURN_TTL_SECONDS=1800       # mac dinh 30 phut
 ```
 
 De test voi TURN khac, van co the dat cau hinh co dinh o client (uu tien hon tai

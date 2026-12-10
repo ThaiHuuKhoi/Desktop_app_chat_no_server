@@ -22,8 +22,11 @@ import java.util.List;
  */
 final class LobbyRules {
 
-    /** Mat khau phong ngan qua de bi do (du da qua PBKDF2). */
-    static final int MIN_ROOM_PASSWORD_LENGTH = 6;
+    /**
+     * Mat khau phong ngan / chi toan so de bi do ngoai tuyen (ke chiem server co the phong va ten phong),
+     * PBKDF2 chi lam cham chu khong chan duoc: bat it nhat 8 ky tu, co ca chu va so.
+     */
+    static final int MIN_ROOM_PASSWORD_LENGTH = 8;
 
     /** Khop {@code RoomRegistry.MAX_PEERS_PER_ROOM} cua signaling server (mesh toi da 8 nguoi). */
     static final int MAX_PEERS_PER_ROOM = 8;
@@ -68,8 +71,10 @@ final class LobbyRules {
         if (!usePassword) {
             return null;
         }
-        if (password.length() < MIN_ROOM_PASSWORD_LENGTH) {
-            return "Mật khẩu phòng cần ít nhất " + MIN_ROOM_PASSWORD_LENGTH + " ký tự.";
+        if (password.length() < MIN_ROOM_PASSWORD_LENGTH
+                || password.chars().noneMatch(Character::isLetter)
+                || password.chars().noneMatch(Character::isDigit)) {
+            return "Mật khẩu phòng cần ít nhất " + MIN_ROOM_PASSWORD_LENGTH + " ký tự, gồm cả chữ và số.";
         }
         if (!password.equals(confirmPassword)) {
             return "Mật khẩu nhập lại không khớp.";

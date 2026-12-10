@@ -116,7 +116,7 @@ class WebSocketSignalingClientSilentDropTest {
     }
 
     /** Proxy TCP chuyen tiep 2 chieu; {@link #silenceExistingConnections()} vut moi byte tren cac ket noi hien co. */
-    private static final class BlackHoleProxy implements AutoCloseable {
+    static final class BlackHoleProxy implements AutoCloseable {
         private final ServerSocket listener = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
         private final int targetPort;
         private final List<Link> links = new CopyOnWriteArrayList<>();
@@ -134,6 +134,15 @@ class WebSocketSignalingClientSilentDropTest {
 
         void silenceExistingConnections() {
             links.forEach(link -> link.silenced = true);
+        }
+
+        /** Dong han cac ket noi hien co (vd server khoi dong lai): client nhan duoc su kien dong ngay. */
+        void dropExistingConnections() {
+            for (Link link : links) {
+                closeQuietly(link.client);
+                closeQuietly(link.upstream);
+            }
+            links.clear();
         }
 
         private void acceptLoop() {
